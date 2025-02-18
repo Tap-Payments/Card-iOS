@@ -16,7 +16,7 @@ class TapCardSDKExample: UIViewController {
     
     
     var dictConfig:[String:Any] = ["operator":["publicKey":"REPLACE_WITH_YOUR_KEY"],
-                                   "scope":"AuthenticatedToken",
+                                   "scope":"Token",
                                    "purpose":"Charge",
                                    "transaction":["paymentAgreement":["id":"",
                                                                       "contract":["id":""]],"reference":"trx_ref"],
