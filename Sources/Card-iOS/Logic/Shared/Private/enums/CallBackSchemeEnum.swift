@@ -19,6 +19,8 @@ internal enum CallBackSchemeEnum:String {
     case onError
     /// The token has been generated
     case onSuccess
+    /// The customer canceled from inside the page
+    case onCancel
     /// The card form needs a 3ds page to be displayed to authenticate the customer
     case on3dsRedirect
     /// A passkey authentication finished and the return page is handing the answer back
