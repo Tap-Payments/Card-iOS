@@ -15,7 +15,8 @@ Pod::Spec.new do |s|
   s.dependency 'SwiftEntryKit'
   s.dependency 'SharedDataModels-iOS'
   s.dependency 'TapCardScannerWebWrapper-iOS'
-  s.dependency 'TapFontKit-iOS'
+  # 0.0.13+ ships the Lato and Tajawal licences (OFL) with the fonts.
+  s.dependency 'TapFontKit-iOS', '>= 0.0.13', '< 1.0'
   
   
 end
