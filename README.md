@@ -37,6 +37,9 @@ While you can certainly use the sandbox keys available within our sample app whi
 
 # Step 3: Installation[](https://developers.tap.company/docs/card-sdk-ios#step-3-installation)
 
+> [!IMPORTANT]
+> If your app also uses Checkout-IOS, add both SDKs the same way: both with Swift Package Manager, or both with CocoaPods. They share four libraries (`TapSwiftEntryKit`, `SharedDataModels-iOS`, `TapCardScannerWebWrapper-iOS` and `TapFontKit-iOS`). With one SDK from each, the app gets each of those libraries twice.
+
 ## Swift Package Manager
 1. Open your project's settings.
 2. Navigate to `Package Dependencies`
