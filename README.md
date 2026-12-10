@@ -15,7 +15,7 @@ Before diving into the development process, it's essential to establish the prer
 
 # Step 1: Requirements[](https://developers.tap.company/docs/card-sdk-ios#step-1-requirements)
 
--   We support from iOS 13.0+
+-   We support from iOS 15.0+
 -    Swift Version 5.0+
 -    Objective-C
 -  In order to be able to use card scanner functionality, please make sure you added the correct permission key-value in the project info.plist.
