@@ -54,6 +54,10 @@ class TapCardSDKExample: UIViewController {
                                                 "colorStyle":UIView().traitCollection.userInterfaceStyle == .dark ? "monochrome": "colored"],
                                    "post":["url":""]]
     
+    /// Whether the card form last said its data is valid. Tapping Generate Token greys the button out,
+    /// and a cancelled 3ds keeps the typed card, so no new validity event comes to turn it back on
+    var isCardDataValid:Bool = false
+
     override func viewDidLoad() {
         super.viewDidLoad()
         setupTapCardSDK()
@@ -137,6 +141,7 @@ extension TapCardSDKExample: TapCardViewDelegate {
     func onInvalidInput(invalid: Bool) {
         //print("CardWebSDKExample onInvalidInput \(invalid)")
         eventsTextView.text = "\n\n========\n\nonInvalidInput \(invalid)\(eventsTextView.text ?? "")"
+        isCardDataValid = !invalid
         button.isEnabled = !invalid
     }
     
@@ -160,6 +165,8 @@ extension TapCardSDKExample: TapCardViewDelegate {
     
     func onCanceled() {
         eventsTextView.text = "\n\n========\n\nonCanceled\(eventsTextView.text ?? "")"
+        // The card is still in the form, so it can be tried again straight away
+        button.isEnabled = isCardDataValid
     }
 
     func onError(data: String) {

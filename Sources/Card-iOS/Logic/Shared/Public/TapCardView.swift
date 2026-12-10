@@ -34,6 +34,17 @@ import SwiftEntryKit
     internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
+    /// The 3ds page currently loading or on screen, nil when there is none
+    internal var threeDsView:ThreeDSView?
+    /// The passkey authentication running in the system browser, nil when there is none
+    internal var threeDSPasskeySession:ThreeDSPasskeySession?
+    /// The last 3ds the card form asked for, so a passkey callback still knows its return url
+    internal var lastCardRedirection:CardRedirection?
+    /// Whether the passkey browser runs as a private session. Drops the "wants to use .. to sign in"
+    /// alert at the cost of safari's shared cookies
+    internal static var threeDSPrefersEphemeralSession:Bool = true
+    /// The return url a passkey authentication falls back to when the card form named none
+    internal static var threeDSCallback:ThreeDSCallback = .https(host: "sdk.dev.tap.company", path: "/")
     /// The headers encryption key, picked by the public key the card was configured with
     internal var headersEncryptionPublicKey:String {
         return UrlBasedUtils.publicEncryptionKey(for: getCardKey())
