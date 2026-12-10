@@ -18,6 +18,7 @@ extension TapCardView {
     /// pages for `keyword`, then hand the whole url back
     /// - Parameter data: The decoded json the card form sent with `on3dsRedirect`
     internal func handleRedirection(data:String) {
+        NSLog("TapCard: the card form asked for 3ds")
         // Let the merchant see it either way, some integrators drive their own ui from it
         delegate?.onThreeDSRedirect?(data: data)
 
@@ -87,6 +88,7 @@ extension TapCardView {
     /// `window.loadAuthentication` is kept as a fallback
     /// - Parameter rediectionUrl: The whole url the 3ds page landed on
     internal func passRedirectionDataToSDK(rediectionUrl:String) {
+        NSLog("TapCard: handing the card form \(rediectionUrl)")
         // Keep the url safe to drop inside a single quoted js string
         let escapedUrl:String = rediectionUrl
             .replacingOccurrences(of: "\\", with: "\\\\")
@@ -115,6 +117,7 @@ extension TapCardView {
     /// same text as before, as merchants already read that one to spot a cancel. The card form is asked
     /// to drop the pending authentication instead of being reloaded, so what the payer typed stays
     internal func handleCardAuthenticationCanceled() {
+        NSLog("TapCard: the payer canceled the 3ds")
         delegate?.onCanceled?()
         delegate?.onError?(data: "Payer canceled three ds process")
         let javaScript:String = """
@@ -154,6 +157,7 @@ extension TapCardView {
         // once, and a second session would put a second safari over the first
         guard threeDSPasskeySession == nil else {
             NSLog("TapCard: a passkey is already running, ignoring this one")
+            NSLog("TapCard: it was for \(cardRedirection.threeDsUrl ?? "nil")")
             return
         }
 
@@ -180,6 +184,7 @@ extension TapCardView: ThreeDSPasskeySessionDelegate {
 
     /// The browser came back, hand the url over to the card form
     func threeDSPasskeySession(_ session: ThreeDSPasskeySession, didSucceedWith redirectionUrl: String) {
+        NSLog("TapCard: the passkey came back on \(redirectionUrl)")
         threeDSPasskeySession = nil
         passRedirectionDataToSDK(rediectionUrl: redirectionUrl)
     }
@@ -192,6 +197,7 @@ extension TapCardView: ThreeDSPasskeySessionDelegate {
 
     /// The process could not be completed, treat it the same as a failed start
     func threeDSPasskeySession(_ session: ThreeDSPasskeySession, didFailWith error: Error) {
+        NSLog("TapCard: the passkey failed, \(error.localizedDescription)")
         threeDSPasskeySession = nil
         delegate?.onError?(data: "Failed to start authentication process")
     }

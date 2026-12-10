@@ -89,6 +89,7 @@ internal class TapScannerViewController: UIViewController {
 
 extension TapScannerViewController:TapScannerDataSource, TapInlineScannerProtocl {
     func tapFullCardScannerDimissed() {
+        NSLog("TapCard: the payer closed the scanner")
         dismiss(animated: true)
     }
     
@@ -97,10 +98,12 @@ extension TapScannerViewController:TapScannerDataSource, TapInlineScannerProtocl
     }
     
     func tapCardScannerDidFinish(with tapCard: TapCard) {
+        NSLog("TapCard: a card was scanned")
         delegate?.cardScanned(with: tapCard, and: self)
     }
     
     func tapInlineCardScannerTimedOut(for inlineScanner: TapInlineCardScanner) {
+        NSLog("TapCard: the scanner timed out without reading a card")
         dismiss(animated: true)
     }
 }

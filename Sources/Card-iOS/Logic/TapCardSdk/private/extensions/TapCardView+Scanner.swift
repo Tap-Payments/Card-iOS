@@ -89,6 +89,7 @@ extension TapCardView {
         })()
         """
 
+        NSLog("TapCard: filling the form with the card details")
         webView?.evaluateJavaScript(javaScript) { result, error in
             // `none` means the page has neither function, so the values have nowhere to go
             NSLog("TapCard: fillCardInputs handled by \(result ?? "nil") \(error?.localizedDescription ?? "")")
