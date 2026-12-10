@@ -10,82 +10,41 @@ import SharedDataModels_iOS
 
 internal extension TapCardView {
     
+    /// The card form url comes from the config api and no longer carries the configurations, so they are
+    /// read from the dictionary sent to the api instead. Keys are matched case insensitively, the same as
+    /// when the configurations were read back out of the url
+    /// - Parameter section: The top level key, ex `interface`
+    /// - Parameter key: The key inside it, ex `locale`
+    /// - Returns: The lowercased value, or nil when it was not passed
+    private func configurationValue(in section:String, for key:String) -> String? {
+        guard let configurations:[String:Any] = currentlyLoadedConfigDict,
+              let sectionDictionary:[String:Any] = configurations.first(where: { $0.key.lowercased() == section.lowercased() })?.value as? [String:Any],
+              let value:String = sectionDictionary.first(where: { $0.key.lowercased() == key.lowercased() })?.value as? String else {
+            return nil
+        }
+        return value.lowercased()
+    }
+    
     /// Fetch the localisation selected by the parent app for the card sdk
     func getCardLocale() -> String {
-        /// Let us make sure we can get a correctly passed locale from the configurations
-        if let configurationUrl:URL = currentlyLoadedCardConfigurations {
-            // Is it a correct json
-            let configurationsString:String = tap_extractDataFromUrl(configurationUrl,for: "configurations", shouldBase64Decode: false).lowercased()
-            if let configurationData = configurationsString.data(using: .utf8),
-               let configurationDictionary: [String:Any] = try? JSONSerialization.jsonObject(with: configurationData, options: []) as? [String: Any],
-               // Did the merchant pass an interface
-               let interfaceDictionary:[String:Any] = configurationDictionary["interface"] as? [String:Any],
-               // Did the merchant pass a locale
-               let selectedLocale:String = interfaceDictionary["locale"] as? String {
-                return selectedLocale.lowercased()
-            }
-        }
-        // The default case
-        return "en"
+        return configurationValue(in: "interface", for: "locale") ?? "en"
     }
     
     
-    /// Fetch the localisation selected by the parent app for the card sdk
+    /// Fetch the theme selected by the parent app for the card sdk
     func getCardTheme() -> String {
-        /// Let us make sure we can get a correctly passed locale from the configurations
-        if let configurationUrl:URL = currentlyLoadedCardConfigurations {
-            // Is it a correct json
-            let configurationsString:String = tap_extractDataFromUrl(configurationUrl,for: "configurations", shouldBase64Decode: false).lowercased()
-            if let configurationData = configurationsString.data(using: .utf8),
-               let configurationDictionary: [String:Any] = try? JSONSerialization.jsonObject(with: configurationData, options: []) as? [String: Any],
-               // Did the merchant pass an interface
-               let interfaceDictionary:[String:Any] = configurationDictionary["interface"] as? [String:Any],
-               // Did the merchant pass a locale
-               let selectedTheme:String = interfaceDictionary["theme"] as? String {
-                return selectedTheme.lowercased()
-            }
-        }
-        // The default case
-        return "light"
+        return configurationValue(in: "interface", for: "theme") ?? "light"
     }
     
     
-    /// Fetch the localisation selected by the parent app for the card sdk
+    /// Fetch the edges selected by the parent app for the card sdk
     func getCardEdges() -> String {
-        /// Let us make sure we can get a correctly passed locale from the configurations
-        if let configurationUrl:URL = currentlyLoadedCardConfigurations {
-            // Is it a correct json
-            let configurationsString:String = tap_extractDataFromUrl(configurationUrl,for: "configurations", shouldBase64Decode: false).lowercased()
-            if let configurationData = configurationsString.data(using: .utf8),
-               let configurationDictionary: [String:Any] = try? JSONSerialization.jsonObject(with: configurationData, options: []) as? [String: Any],
-               // Did the merchant pass an interface
-               let interfaceDictionary:[String:Any] = configurationDictionary["interface"] as? [String:Any],
-               // Did the merchant pass a locale
-               let selectedEdges:String = interfaceDictionary["edges"] as? String {
-                return selectedEdges.lowercased()
-            }
-        }
-        // The default case
-        return "curved"
+        return configurationValue(in: "interface", for: "edges") ?? "curved"
     }
     
     
-    /// Fetch the localisation selected by the parent app for the card sdk
+    /// Fetch the public key passed by the parent app for the card sdk
     func getCardKey() -> String {
-        /// Let us make sure we can get a correctly passed locale from the configurations
-        if let configurationUrl:URL = currentlyLoadedCardConfigurations {
-            // Is it a correct json
-            let configurationsString:String = tap_extractDataFromUrl(configurationUrl,for: "configurations", shouldBase64Decode: false).lowercased()
-            if let configurationData = configurationsString.data(using: .utf8),
-               let configurationDictionary: [String:Any] = try? JSONSerialization.jsonObject(with: configurationData, options: []) as? [String: Any],
-               // Did the merchant pass an interface
-               let interfaceDictionary:[String:Any] = configurationDictionary["operator"] as? [String:Any],
-               // Did the merchant pass a locale
-               let selectedKey:String = interfaceDictionary["publicKey"] as? String {
-                return selectedKey.lowercased()
-            }
-        }
-        // The default case
-        return "pk_test_YhUjg9PNT8oDlKJ1aE2fMRz7"
+        return configurationValue(in: "operator", for: "publicKey") ?? "pk_test_YhUjg9PNT8oDlKJ1aE2fMRz7"
     }
 }

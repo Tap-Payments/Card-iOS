@@ -23,8 +23,9 @@ import SwiftEntryKit
     internal var cardNumber:String = ""
     /// Holds a reference to the prefilling card expiry if  any
     internal var cardExpiry:String = ""
-    /// Defines the base url for the Tap card sdk
-    internal static var tapCardBaseUrl:String = "https://sdk.beta.tap.company/v2/card/wrapper?configurations="
+    /// The checkout mw api that takes the card configuration and answers with the url of the page rendering the card form.
+    /// Hardcoded for now, the CDN does not override it
+    internal static let tapCardConfigApiUrl:String = "https://mw-sdk.dev.tap.company/v2/button/config"
     internal static var sandboxKey:String = """
 -----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
@@ -45,8 +46,10 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     internal var fullScanner:TapFullScreenScannerViewController?
     /// Defines the UIViewController passed from the parent app to present the scanner controller within
     internal var presentScannerIn:UIViewController? = nil
-    /// keeps a hold of the loaded web sdk configurations url
+    /// keeps a hold of the card form url the config api answered with, so it can be loaded again (ex after a canceled 3ds)
     internal var currentlyLoadedCardConfigurations:URL?
+    /// keeps a hold of the configurations sent to the config api, the locale, theme, edges and key are read from it
+    internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
     /// The headers encryption key
@@ -79,10 +82,11 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Used to open a url inside the Tap card web sdk.
     /// - Parameter url: The url needed to load.
     private func openUrl(url: URL?) {
+        guard let url = url else { return }
         // Store it for further usages
         currentlyLoadedCardConfigurations = url
         // instruct the web view to load the needed url
-        var request = URLRequest(url: url!)
+        var request = URLRequest(url: url)
         request.setValue(TapApplicationPlistInfo.shared.bundleIdentifier ?? "", forHTTPHeaderField: "referer")
         DispatchQueue.main.async {
             self.webView?.navigationDelegate = self
@@ -94,6 +98,13 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     private func setupWebView() {
         // Creates needed configuration for the web view
         let config = WKWebViewConfiguration()
+        #if DEBUG
+        // Debug builds only: forward what the page and its iframes print or throw, the web sdk fails silently otherwise
+        config.userContentController.addUserScript(WKUserScript(source: TapCardWebConsoleLogger.script,
+                                                                injectionTime: .atDocumentStart,
+                                                                forMainFrameOnly: false))
+        config.userContentController.add(TapCardWebConsoleLogger(), name: TapCardWebConsoleLogger.handlerName)
+        #endif
         webView = WKWebView(frame: .zero, configuration: config)
         // Let us make sure it is of a clear background and opaque, not to interfer with the merchant's app background
         webView?.isOpaque = false
@@ -171,7 +182,35 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Will handle passing the scanned data to the web based sdk
     /// - Parameter with scannedCard: The card data needed to be passed to the web card sdk
     internal func handleScanner(with scannedCard:TapCard) {
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(scannedCard.tapCardNumber ?? "")',expiryDate: '\(scannedCard.tapCardExpiryMonth ?? "")/\(scannedCard.tapCardExpiryYear ?? "")',cvv: '\(scannedCard.tapCardCVV ?? "")',cardHolderName: '\(scannedCard.tapCardName ?? "")'})")
+        fillCardInputs(cardNumber: scannedCard.tapCardNumber ?? "",
+                       expiryDate: "\(scannedCard.tapCardExpiryMonth ?? "")/\(scannedCard.tapCardExpiryYear ?? "")",
+                       cvv: scannedCard.tapCardCVV ?? "",
+                       cardHolderName: scannedCard.tapCardName ?? "")
+    }
+    
+    /// Types the passed card data into the form.
+    /// Same as Pay-Button-iOS, the values go in as a json object so nothing in them can break out of the js string
+    internal func fillCardInputs(cardNumber:String, expiryDate:String, cvv:String, cardHolderName:String) {
+        let cardData:[String:String] = ["cardNumber": cardNumber,
+                                        "expiryDate": expiryDate,
+                                        "cvv": cvv,
+                                        "cardHolderName": cardHolderName]
+        guard let json:Data = try? JSONSerialization.data(withJSONObject: cardData),
+              let arguments:String = String(data: json, encoding: .utf8) else { return }
+        
+        let javaScript:String = """
+        (function() {
+            var cardData = \(arguments);
+            if (typeof window.fillCardInputs === 'function') {
+                window.fillCardInputs(cardData);
+                return 'window';
+            }
+            return 'none';
+        })()
+        """
+        webView?.evaluateJavaScript(javaScript) { result, error in
+            print("fillCardInputs handled by \(result ?? "nil") \(error?.localizedDescription ?? "")")
+        }
     }
     
     /// Will do needed logic post getting a message from the web sdk that it is ready to be displayd
@@ -190,7 +229,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             cardExpiry = ""
             return
         }
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(cardNumber)',expiryDate: '\(cardExpiry)',cvv: '',cardHolderName: ''})")
+        fillCardInputs(cardNumber: cardNumber, expiryDate: cardExpiry, cvv: "", cardHolderName: "")
         cardNumber = ""
         cardExpiry = ""
     }
@@ -247,8 +286,29 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Tells the web sdk the process is finished with the data from backend
     /// - Parameter rediectionUrl: The url with the needed data coming from back end at the end of the currently running process
     internal func passRedirectionDataToSDK(rediectionUrl:String) {
-        webView?.evaluateJavaScript("window.loadAuthentication('\(rediectionUrl)')")
-        //generateTapToken()
+        // Same as Pay-Button-iOS. The button page wraps the card in an iframe, `window.CardSDK` talks to that
+        // iframe directly, so prefer it and keep the page's own function as a fallback
+        // Keep the url safe to drop inside a single quoted js string
+        let escapedUrl:String = rediectionUrl
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+        let javaScript:String = """
+        (function() {
+            var authenticationUrl = '\(escapedUrl)';
+            if (window.CardSDK && typeof window.CardSDK.loadAuthentication === 'function') {
+                window.CardSDK.loadAuthentication(authenticationUrl);
+                return 'CardSDK';
+            }
+            if (typeof window.loadAuthentication === 'function') {
+                window.loadAuthentication(authenticationUrl);
+                return 'window';
+            }
+            return 'none';
+        })()
+        """
+        webView?.evaluateJavaScript(javaScript) { result, error in
+            print("loadAuthentication handled by \(result ?? "nil") \(error?.localizedDescription ?? "")")
+        }
     }
     
     
@@ -307,12 +367,16 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         self.cardNumber = cardNumber.tap_byRemovingAllCharactersExcept("0123456789")
         self.cardExpiry = cardExpiry.tap_byRemovingAllCharactersExcept("0123456789/")
         
-        // We will have to add app related information to the request
+        // We will have to add sdk related information to the request
         var updatedConfigurations:[String:Any] = configDict
-        updatedConfigurations["headers"] = generateApplicationHeader()
         updatedConfigurations["sdkVersion"] = "1"
+        // The config api renders whichever payment method it is asked for, this sdk is the card form on mobile
+        updatedConfigurations["paymentMethod"] = "card"
+        updatedConfigurations["platform"] = "mobile"
         // We will have to force NFC to false in iOS
         self.update(dictionary: &updatedConfigurations, at: ["features","alternativeCardInputs","cardNFC"], with: false)
+        // Kept so the locale, theme, edges and the key (which picks the headers encryption key) are read from it
+        currentlyLoadedConfigDict = updatedConfigurations
         
         // Then we need to load base url and encryption keys from cdn
         // We will first need to try to load the latest base url from the CDN to make sure our backend doesn't want us to look somewhere else
@@ -343,19 +407,33 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
                    let productionEncryptionKey:String = cdnResponse["prodEncKey"] {
                     TapCardView.sandboxKey = sandboxEncryptionKey
                     TapCardView.productionKey = productionEncryptionKey
-                    TapCardView.tapCardBaseUrl = cdnBaseUrlString
+                    // The card form url now comes from the config api, so the cdn base url is no longer used
                 }
             } catch {}
          }
     }
     
     
+    /// Asks the config api for the card form url and loads it
+    /// - Parameter configDict: The configurations to be sent to the config api
+    /// - Parameter delegate: A protocol that allows integrators to get notified from events fired from Tap card sdk
     internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
-        do {
-            try openUrl(url: URL(string: generateTapCardSdkURL(from: configDict)))
-        }
-        catch {
-            self.delegate?.onError?(data: "{error:\(error.localizedDescription)}")
+        DispatchQueue.main.async {
+            // Generated after the cdn answered, so they are encrypted with the latest keys. Generated once, the
+            // encryption is randomised and the body and the http headers have to carry the very same values
+            let headers:[String:String] = self.generateApplicationHeader()
+            var updatedConfigurations:[String:Any] = configDict
+            updatedConfigurations["headers"] = headers
+            
+            self.requestTapCardSdkURL(with: updatedConfigurations, headers: headers) { cardUrl, error in
+                DispatchQueue.main.async {
+                    if let cardUrl = cardUrl {
+                        self.openUrl(url: cardUrl)
+                    }else{
+                        self.delegate?.onError?(data: "{error:\(error ?? "Failed to load the card form url")}")
+                    }
+                }
+            }
         }
     }
     
@@ -376,7 +454,39 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     @objc public func generateTapToken() {
         // Let us instruct the card sdk to start the tokenizaion process
         endEditing(true)
-        webView?.evaluateJavaScript("window.generateTapToken()")
+        // Same pattern as the authentication handover, the card iframe through `window.CardSDK` first,
+        // then the page's own function. A thrown error is returned as text, and a returned promise reports
+        // what it resolves or rejects with through console.log/console.error, which the debug console
+        // logger forwards. `callAsyncJavaScript` is avoided on purpose, its Swift overlay is not on every runtime
+        let javaScript:String = """
+        (function() {
+            var target = (window.CardSDK && typeof window.CardSDK.generateTapToken === 'function') ? 'CardSDK'
+                       : (typeof window.generateTapToken === 'function' ? 'window' : 'none');
+            if (target === 'none') { return 'none'; }
+            function describe(value) {
+                if (value instanceof Error) { return value.name + ': ' + value.message + (value.stack ? '\\n' + value.stack : ''); }
+                try { return JSON.stringify(value === undefined ? null : value); } catch (e) { return String(value); }
+            }
+            try {
+                var result = target === 'CardSDK' ? window.CardSDK.generateTapToken() : window.generateTapToken();
+                if (result && typeof result.then === 'function') {
+                    result.then(function(value) { console.log('generateTapToken resolved ' + describe(value)); },
+                                function(error) { console.error('generateTapToken rejected ' + describe(error)); });
+                    return target + ' returned a promise';
+                }
+                return target + ' returned ' + describe(result);
+            } catch (error) {
+                return target + ' threw ' + describe(error);
+            }
+        })()
+        """
+        webView?.evaluateJavaScript(javaScript) { result, error in
+            if let error = error as NSError? {
+                print("generateTapToken failed \(error.localizedDescription) \(error.userInfo["WKJavaScriptExceptionMessage"] ?? "")")
+            }else{
+                print("generateTapToken handled by \(result ?? "nil")")
+            }
+        }
     }
     
     private func update(dictionary dict: inout [String: Any], at keys: [String], with value: Any) {
@@ -415,3 +525,54 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         dict[keys[0]] = levels[0]
     }
 }
+
+#if DEBUG
+/// Debug builds only. Prints what the card web page and its iframes write to the console, plus uncaught
+/// errors and unhandled promise rejections. Holds no reference to the card view, so the user content
+/// controller retaining it creates no cycle
+private final class TapCardWebConsoleLogger: NSObject, WKScriptMessageHandler {
+    /// The message handler name the injected script posts to
+    static let handlerName:String = "tapCardConsole"
+    
+    /// Injected into every frame at document start. The frame is reported as origin + path only, the
+    /// query of the card iframe carries the whole configuration
+    static let script:String = """
+    (function() {
+        if (window.__tapCardConsoleHooked) { return; }
+        window.__tapCardConsoleHooked = true;
+        function describe(value) {
+            if (value instanceof Error) { return value.name + ': ' + value.message + (value.stack ? '\\n' + value.stack : ''); }
+            if (typeof value === 'object') { try { return JSON.stringify(value); } catch (e) { return String(value); } }
+            return String(value);
+        }
+        function send(level, values) {
+            try {
+                window.webkit.messageHandlers.\(handlerName).postMessage({
+                    level: level,
+                    frame: location.origin + location.pathname,
+                    message: Array.prototype.map.call(values, describe).join(' ')
+                });
+            } catch (e) {}
+        }
+        ['log', 'info', 'warn', 'error'].forEach(function(level) {
+            var original = console[level];
+            console[level] = function() {
+                send(level, arguments);
+                if (original) { original.apply(console, arguments); }
+            };
+        });
+        window.addEventListener('error', function(event) {
+            send('uncaught', [event.error || (event.message + ' at ' + event.filename + ':' + event.lineno)]);
+        });
+        window.addEventListener('unhandledrejection', function(event) {
+            send('unhandledrejection', [event.reason]);
+        });
+    })();
+    """
+    
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String:Any] else { return }
+        print("card web console \(body["level"] ?? "") [\(body["frame"] ?? "")] \(body["message"] ?? "")")
+    }
+}
+#endif
