@@ -34,12 +34,12 @@ extension TapCardView {
         threeDsView.selectedLocale = getCardLocale()
         // Set to web view what should it when the process is canceled by the user
         threeDsView.threeDSCanceled = {
-            // reload the card data
-            self.openUrl(url: self.currentlyLoadedCardConfigurations)
-            // inform the merchant
-            self.delegate?.onError?(data: "Payer canceled three ds process")
-            // dismiss the threeds page
-            SwiftEntryKit.dismiss()
+            // dismiss the threeds page, then tell the merchant and the card form
+            SwiftEntryKit.dismiss {
+                DispatchQueue.main.async {
+                    self.handleCardAuthenticationCanceled()
+                }
+            }
         }
         // Hide or show the powered by tap based on coming parameter
         threeDsView.poweredByTapView.isHidden = !(cardRedirection.powered ?? true)
@@ -67,5 +67,27 @@ extension TapCardView {
     internal func passRedirectionDataToSDK(rediectionUrl:String) {
         webView?.evaluateJavaScript("window.loadAuthentication('\(rediectionUrl)')")
         //generateTapToken()
+    }
+
+    /// The payer backed out of the 3ds page. The merchant gets `onCanceled`, and the `onError` with the
+    /// same text as before, as merchants already read that one to spot a cancel. The card form is asked
+    /// to drop the pending authentication instead of being reloaded, so what the payer typed stays
+    internal func handleCardAuthenticationCanceled() {
+        delegate?.onCanceled?()
+        delegate?.onError?(data: "Payer canceled three ds process")
+        let javaScript:String = """
+        (function() {
+            if (window && typeof window.cancelAuthentication === 'function') {
+                window.cancelAuthentication();
+                return 'window';
+            }
+            if (typeof window.cancel === 'function') {
+                window.cancel();
+                return 'cancel';
+            }
+            return 'none';
+        })()
+        """
+        webView?.evaluateJavaScript(javaScript)
     }
 }

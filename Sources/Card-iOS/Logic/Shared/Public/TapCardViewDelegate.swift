@@ -70,6 +70,8 @@ import Foundation
     /// Will be fired whenever there is an error related to the card connectivity or apis
     /// - Parameter data: includes a JSON format for the error description and error
     @objc optional func onError(data: String)
+    /// Will be fired whenever the customer backs out of the 3ds page. The card form keeps what was typed
+    @objc optional func onCanceled()
     /// Will be fired whenever the card element changes its height for your convience
     /// - Parameter height: The new needed height
     @objc optional func onHeightChange(height: Double)

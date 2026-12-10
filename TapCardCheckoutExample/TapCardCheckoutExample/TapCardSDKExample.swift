@@ -158,6 +158,10 @@ extension TapCardSDKExample: TapCardViewDelegate {
 
     }
     
+    func onCanceled() {
+        eventsTextView.text = "\n\n========\n\nonCanceled\(eventsTextView.text ?? "")"
+    }
+
     func onError(data: String) {
         //print("CardWebSDKExample onError \(data)")
         eventsTextView.text = "\n\n========\n\nonError \(data)\(eventsTextView.text ?? "")"
