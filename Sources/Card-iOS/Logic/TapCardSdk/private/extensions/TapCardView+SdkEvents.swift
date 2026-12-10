@@ -50,7 +50,7 @@ extension TapCardView {
             cardExpiry = ""
             return
         }
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(cardNumber)',expiryDate: '\(cardExpiry)',cvv: '',cardHolderName: ''})")
+        fillCardInputs(cardNumber: cardNumber, expiryDate: cardExpiry, cvv: "", cardHolderName: "")
         cardNumber = ""
         cardExpiry = ""
     }

@@ -34,6 +34,8 @@ import SwiftEntryKit
     internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
+    /// The card scanner currently on screen, nil when there is none
+    internal weak var cardScanner:TapScannerViewController?
     /// The 3ds page currently loading or on screen, nil when there is none
     internal var threeDsView:ThreeDSView?
     /// The passkey authentication running in the system browser, nil when there is none
@@ -87,7 +89,12 @@ import SwiftEntryKit
     private func setupWebView() {
         // Creates needed configuration for the web view
         let config = WKWebViewConfiguration()
+        // The card form is not something to pinch out of shape or double tap into
+        config.tap_disableZoom()
         webView = WKWebView(frame: .zero, configuration: config)
+        // Lets safari's web inspector attach, in debug builds only
+        webView?.tap_allowInspectionInDebugBuilds()
+        webView?.tap_disableZoom()
         // Let us make sure it is of a clear background and opaque, not to interfer with the merchant's app background
         webView?.isOpaque = false
         webView?.backgroundColor = UIColor.clear
@@ -161,6 +168,33 @@ import SwiftEntryKit
     }
     
     
+    /// Takes down everything a running payment put on screen and forgets what it left behind,
+    /// without touching the card form itself .. a 3ds page, the card scanner, a passkey running in
+    /// safari, and the redirection details a later challenge would read the return url out of
+    internal func teardown() {
+        let work:() -> Void = { [weak self] in
+            guard let self = self else { return }
+
+            if self.threeDsView != nil {
+                self.threeDsView = nil
+                TapBrowserChrome.dismiss(name: TapBrowserChrome.threeDSEntryName)
+            }
+
+            if let scanner:TapScannerViewController = self.cardScanner {
+                self.cardScanner = nil
+                scanner.presentingViewController?.dismiss(animated: false)
+            }
+
+            // Closes the browser without telling the delegate, the payment it belonged to is over
+            self.threeDSPasskeySession?.cancel()
+            self.threeDSPasskeySession = nil
+
+            self.lastCardRedirection = nil
+        }
+
+        if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+    }
+
     //MARK: - Public init methods
     /*///  configures the tap card sdk with the needed configurations for it to work
     ///  - Parameter config: The configurations model
@@ -184,6 +218,8 @@ import SwiftEntryKit
     ///  - Parameter presentScannerIn: We will need a reference to the controller that we can present from the card scanner feature
     @objc public func initTapCardSDK(configDict: [String : Any], delegate: TapCardViewDelegate? = nil, presentScannerIn:UIViewController? = nil, cardNumber:String = "", cardExpiry:String = "") {
         
+        // Whatever the last configuration left on screen does not belong to this one
+        teardown()
         self.delegate = delegate
         self.presentScannerIn = presentScannerIn ?? self.parentViewController
         // Remove any non numerical charachters for passed card number and date
