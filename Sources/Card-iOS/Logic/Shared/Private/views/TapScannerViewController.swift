@@ -29,6 +29,8 @@ internal class TapScannerViewController: UIViewController {
     
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Lets us hear about the payer swiping the scanner away, which ios does not report otherwise
+        presentationController?.delegate = self
 
         // Do any additional setup after loading the view.
         view.backgroundColor = .clear
@@ -105,5 +107,12 @@ extension TapScannerViewController:TapScannerDataSource, TapInlineScannerProtocl
     func tapInlineCardScannerTimedOut(for inlineScanner: TapInlineCardScanner) {
         NSLog("TapCard: the scanner timed out without reading a card")
         dismiss(animated: true)
+    }
+}
+
+/// Hears the payer swiping the scanner away
+extension TapScannerViewController: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        NSLog("TapCard: the payer closed the scanner")
     }
 }
