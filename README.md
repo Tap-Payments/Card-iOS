@@ -47,11 +47,21 @@ While you can certainly use the sandbox keys available within our sample app whi
 ![enter image description here](https://i.ibb.co/RQ9Hxms/Screenshot-2023-10-17-at-12-31-36-PM.png)
 
 ## CocoaPods
-CocoaPods installs Card-iOS **1.0.10**, the last version on CocoaPods trunk.
+CocoaPods trunk became read-only on 2 December 2026, so new Card-iOS versions are published to Tap's own spec repo, [Tap-Payments/PodSpecs](https://github.com/Tap-Payments/PodSpecs). List it at the top of your Podfile together with trunk: naming any source turns off the default one, and the other pods still come from trunk.
 
-1. Add Card-iOS to your Podfile, with the `post_install` hook below. Card-iOS 1.0.10 depends on SwiftEntryKit 2.0.0, whose pod declares iOS 9.0, and Xcode 27 only builds for iOS 15.0 and later. Without the hook the build fails with an `IPHONEOS_DEPLOYMENT_TARGET` error. If your Podfile already has a `post_install` block, put the loop inside it.
+| Podfile sources | Card-iOS you get |
+|---|---|
+| Tap spec repo and trunk, as below | **1.0.11**, the latest |
+| None (trunk only) | 1.0.10, the last version on trunk |
+
+Card-iOS 1.0.11 uses Tap's SwiftEntryKit fork (`TapSwiftEntryKit`), like Checkout-IOS, so the two SDKs can be installed in the same app.
+
+1. Add the two sources and Card-iOS to your Podfile. Keep the `post_install` hook if you stay on 1.0.10: it depends on SwiftEntryKit 2.0.0, whose pod declares iOS 9.0, and Xcode 27 only builds for iOS 15.0 and later, so without the hook the build fails with an `IPHONEOS_DEPLOYMENT_TARGET` error. Every dependency of 1.0.11 declares iOS 15. If your Podfile already has a `post_install` block, put the loop inside it.
 
     ```ruby
+    source 'https://github.com/Tap-Payments/PodSpecs.git'
+    source 'https://cdn.cocoapods.org/'
+
     platform :ios, '15.0'
 
     target 'YourApp' do
@@ -67,7 +77,7 @@ CocoaPods installs Card-iOS **1.0.10**, the last version on CocoaPods trunk.
     end
     ```
 
-2. Run `pod install`.
+2. Run `pod install --repo-update`.
 
 # Step 4: Integrating Card-iOS[](https://developers.tap.company/docs/card-sdk-ios#step-4--integrating-card-ios)
 
