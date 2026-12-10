@@ -21,6 +21,8 @@ internal enum CallBackSchemeEnum:String {
     case onSuccess
     /// The card form needs a 3ds page to be displayed to authenticate the customer
     case on3dsRedirect
+    /// A passkey authentication finished and the return page is handing the answer back
+    case onPasskeyRedirect
     /// The customer asked to scan a card
     case onScannerClick
     /// The customer switched the save card toggle

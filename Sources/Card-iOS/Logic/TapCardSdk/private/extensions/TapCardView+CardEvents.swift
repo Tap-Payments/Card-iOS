@@ -25,6 +25,11 @@ extension TapCardView {
             delegate?.onBinIdentification?(data: tap_extractDataFromUrl(url.absoluteURL))
         case _ where url.absoluteString.contains(CallBackSchemeEnum.onInvalidInput.rawValue):
             delegate?.onInvalidInput?(invalid: Bool(tap_extractDataFromUrl(url.absoluteURL).lowercased()) ?? false)
+        case _ where url.absoluteString.contains(CallBackSchemeEnum.onPasskeyRedirect.rawValue):
+            // The browser normally takes this one, the session claims the scheme and never lets it
+            // reach the web view. It lands here when the page bounces to it from inside the form
+            NSLog("TapCard: a passkey callback arrived in the web view, \(url.absoluteString)")
+            threeDSPasskeySession?.handleCallback(url: url)
         case _ where url.absoluteString.contains(CallBackSchemeEnum.on3dsRedirect.rawValue):
             handleRedirection(data: tap_extractDataFromUrl(url.absoluteURL))
         case _ where url.absoluteString.contains(CallBackSchemeEnum.onScannerClick.rawValue):
