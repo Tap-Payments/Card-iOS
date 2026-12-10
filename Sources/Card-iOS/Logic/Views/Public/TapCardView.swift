@@ -23,8 +23,12 @@ import SwiftEntryKit
     internal var cardNumber:String = ""
     /// Holds a reference to the prefilling card expiry if  any
     internal var cardExpiry:String = ""
-    /// Defines the base url for the Tap card sdk
-    internal static var tapCardBaseUrl:String = "https://sdk.beta.tap.company/v2/card/wrapper?configurations="
+    /// The base url of the checkout mw, the config api lives under it
+    internal static var checkoutMWBaseURL:String = "https://mw-sdk.dev.tap.company/v2/"
+    /// The config api. Takes the card configuration and answers with the url of the card form to load
+    internal static var cardConfigApiUrl:String {
+        return "\(checkoutMWBaseURL)button/config"
+    }
     internal static var sandboxKey:String = """
 -----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
@@ -45,8 +49,11 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     internal var fullScanner:TapFullScreenScannerViewController?
     /// Defines the UIViewController passed from the parent app to present the scanner controller within
     internal var presentScannerIn:UIViewController? = nil
-    /// keeps a hold of the loaded web sdk configurations url
+    /// keeps a hold of the loaded card form url, the one the config api answered with
     internal var currentlyLoadedCardConfigurations:URL?
+    /// keeps a hold of the configurations the card form was asked for. The url no longer carries
+    /// them, so the locale, theme, edges and public key are read from here
+    internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
     /// The headers encryption key
@@ -79,10 +86,11 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Used to open a url inside the Tap card web sdk.
     /// - Parameter url: The url needed to load.
     private func openUrl(url: URL?) {
+        guard let url = url else { return }
         // Store it for further usages
         currentlyLoadedCardConfigurations = url
         // instruct the web view to load the needed url
-        var request = URLRequest(url: url!)
+        var request = URLRequest(url: url)
         request.setValue(TapApplicationPlistInfo.shared.bundleIdentifier ?? "", forHTTPHeaderField: "referer")
         DispatchQueue.main.async {
             self.webView?.navigationDelegate = self
@@ -309,11 +317,15 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         
         // We will have to add app related information to the request
         var updatedConfigurations:[String:Any] = configDict
-        updatedConfigurations["headers"] = generateApplicationHeader()
         updatedConfigurations["sdkVersion"] = "1"
+        // Tells the config api which form to answer with, and that it is rendered inside an app
+        updatedConfigurations["paymentMethod"] = "card"
+        updatedConfigurations["platform"] = "mobile"
         // We will have to force NFC to false in iOS
         self.update(dictionary: &updatedConfigurations, at: ["features","alternativeCardInputs","cardNFC"], with: false)
-        
+        // Kept before anything is generated, the headers are encrypted with a key picked by the public key in here
+        currentlyLoadedConfigDict = updatedConfigurations
+
         // Then we need to load base url and encryption keys from cdn
         // We will first need to try to load the latest base url from the CDN to make sure our backend doesn't want us to look somewhere else
         if let url = URL(string: "https://tap-sdks.b-cdn.net/mobile/card/1.0.3/base_url.json") {
@@ -337,25 +349,32 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         if let data = data {
             do {
                 if let cdnResponse:[String:String] = try JSONSerialization.jsonObject(with: data, options: []) as? [String: String],
-                   let cdnBaseUrlString:String = cdnResponse["baseURL"], cdnBaseUrlString != "",
-                   let cdnBaseUrl:URL = URL(string: cdnBaseUrlString),
                    let sandboxEncryptionKey:String = cdnResponse["testEncKey"],
                    let productionEncryptionKey:String = cdnResponse["prodEncKey"] {
                     TapCardView.sandboxKey = sandboxEncryptionKey
                     TapCardView.productionKey = productionEncryptionKey
-                    TapCardView.tapCardBaseUrl = cdnBaseUrlString
+                    // `baseURL` in this file is the old card wrapper page, which released versions still load.
+                    // The config api is not that, so it is not taken from here
                 }
             } catch {}
          }
     }
-    
-    
+
+
+    /// Asks the config api for the card form, once the encryption keys from the cdn are in, and loads it
+    /// - Parameter configDict: The card configurations, ready to be sent
+    /// - Parameter delegate: The card delegate
     internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
-        do {
-            try openUrl(url: URL(string: generateTapCardSdkURL(from: configDict)))
-        }
-        catch {
-            self.delegate?.onError?(data: "{error:\(error.localizedDescription)}")
+        // Generated now and not earlier, so they are encrypted with the keys the cdn just gave us
+        let headers:[String:String] = generateApplicationHeader()
+        requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
+            DispatchQueue.main.async {
+                guard let cardFormUrl = cardFormUrl else {
+                    self.delegate?.onError?(data: "{error:\(error ?? "Failed to load the card form")}")
+                    return
+                }
+                self.openUrl(url: cardFormUrl)
+            }
         }
     }
     

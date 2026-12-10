@@ -11,44 +11,70 @@ import CoreTelephony
 import SharedDataModels_iOS
 
 internal extension TapCardView {
-    //MARK: - Generate tap card sdk url methods
-    
-    ///  Generates a card sdk url with correctly encoded values
-    ///  - Parameter from configurations: the Dictionaty configurations to be url encoded
-    func generateTapCardSdkURL(from configuration: [String : Any]) throws -> String {
+    //MARK: - Card form url
+
+    ///  Asks the config api for the card form url.
+    ///
+    ///  The configuration is posted as the body and the api answers with the `redirect_url` of a page
+    ///  that already knows it, so the configuration never travels inside the url the web view loads.
+    ///  The application & mdn headers go both in the body, where the card form reads them, and on the
+    ///  request itself, the same way the pay button signs its calls to the mw.
+    ///  - Parameter configuration: The card configuration, as it should reach the card form
+    ///  - Parameter headers: The application & mdn headers, from `generateApplicationHeader()`
+    ///  - Parameter completion: Called with the card form url, or with the error that stopped it. Not on the main thread
+    func requestCardFormUrl(with configuration: [String : Any], headers: [String:String], completion: @escaping (_ cardFormUrl:URL?, _ error:String?) -> Void) {
+        guard let configApiUrl:URL = URL(string: TapCardView.cardConfigApiUrl) else {
+            completion(nil, "invalid config api url \(TapCardView.cardConfigApiUrl)")
+            return
+        }
+
+        var body:[String:Any] = configuration
+        body["headers"] = headers
+
+        let bodyData:Data
         do {
-            // Make sure we have a valid string:any dictionaty
-            let data = try JSONSerialization.data(withJSONObject: configuration, options: .prettyPrinted)
-            let jsonString = NSString(data: data, encoding: NSUTF8StringEncoding)
-            // ul encode the generated string
-            let urlEncodedJson = jsonString!.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed)
-            let urlString = "\(TapCardView.tapCardBaseUrl)\(urlEncodedJson!)"
-            return urlString
+            bodyData = try JSONSerialization.data(withJSONObject: body, options: [])
+        } catch {
+            completion(nil, "request error \(error.localizedDescription)")
+            return
         }
-        catch {
-            throw error
-        }
+
+        var request = URLRequest(url: configApiUrl)
+        request.httpMethod = "POST"
+        request.httpBody = bodyData
+        request.timeoutInterval = Constants.timeoutInterval
+        request.cachePolicy = Constants.cachePolicy
+        request.setValue(Constants.HTTPHeaderValueKey.jsonContentTypeHeaderValue, forHTTPHeaderField: Constants.HTTPHeaderKey.contentTypeHeaderName)
+        request.setValue(Constants.HTTPHeaderValueKey.jsonContentTypeHeaderValue, forHTTPHeaderField: Constants.HTTPHeaderKey.accept)
+        request.setValue(headers[Constants.HTTPHeaderKey.application] ?? "", forHTTPHeaderField: Constants.HTTPHeaderKey.application)
+        request.setValue(headers[Constants.HTTPHeaderKey.mdn] ?? "", forHTTPHeaderField: Constants.HTTPHeaderKey.mdn)
+
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            guard let data = data,
+                  let response = response as? HTTPURLResponse,
+                  error == nil else {
+                completion(nil, "network error \(error?.localizedDescription ?? URLError(.badServerResponse).localizedDescription)")
+                return
+            }
+
+            let responseString:String = String(data: data, encoding: .utf8) ?? ""
+
+            guard Constants.successStatusCodes ~= response.statusCode else {
+                completion(nil, "api error \(responseString.isEmpty ? "status code \(response.statusCode)" : responseString)")
+                return
+            }
+
+            guard let jsonObject = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+                  let redirectUrlString:String = jsonObject["redirect_url"] as? String,
+                  let cardFormUrl:URL = URL(string: redirectUrlString) else {
+                completion(nil, "response error \(responseString)")
+                return
+            }
+
+            completion(cardFormUrl, nil)
+        }.resume()
     }
-    
-    ///  Generates a card sdk url with correctly encoded values
-    ///  - Parameter from configurations: the configurations to be url encoded
-    func generateTapCardSdkURL(from configuration: TapCardConfiguration) throws -> String {
-        do {
-            // ul encode the generated string
-            return try generateTapCardSdkURL(from: configuration.dictionary ?? [:])
-        }catch {
-            throw error
-        }
-    }
-    
-    ///  Generates a card sdk url with correctly encoded values
-    ///  - Parameter from configurations: the String configurations to be url encoded
-    func generateTapCardSdkURL(from configuration: String) -> String {
-        let urlEncodedJson = configuration.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed)
-        // ul encode the generated string
-        return "\(TapCardView.tapCardBaseUrl)\(urlEncodedJson!)"
-    }
-    
+
     //MARK: - Network's headers
     
     /// Generates the mdn & the application required headers
@@ -143,6 +169,7 @@ internal extension TapCardView {
             fileprivate static let application              = "application"
             fileprivate static let sessionToken             = "session_token"
             fileprivate static let contentTypeHeaderName    = "Content-Type"
+            fileprivate static let accept                   = "Accept"
             fileprivate static let token                    = "session"
             fileprivate static let mdn                      = "mdn"
             

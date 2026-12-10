@@ -17,23 +17,29 @@ extension TapCardView:UIScrollViewDelegate {
 }
 
 extension TapCardView:WKNavigationDelegate {
-    
+
+    /// The schemes the web sdk fires its events on. The page the config api answers with is the button
+    /// page, which fires on `tapButtonSDK://`, and the card form inside it on `tapCardWebSDK://`.
+    /// Lowercased, a url parser is allowed to case fold the scheme
+    internal static let webSdkCallbackSchemes:[String] = ["tapbuttonsdk://", "tapcardwebsdk://"]
+
     public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         var action: WKNavigationActionPolicy?
-        
+
         defer {
             decisionHandler(action ?? .allow)
         }
-        
+
         guard let url = navigationAction.request.url else { return }
-        
-        if url.absoluteString.hasPrefix("tapcardwebsdk") {
-            print("navigationAction", url.absoluteString)
-            action = .cancel
-        }else{
-            print("navigationAction", url.absoluteString)
-        }
-        
+        print("navigationAction", url.absoluteString)
+
+        // A real page to load, nothing for us to handle. Matching event names on these as well would
+        // take any page with `onSuccess` or `onError` in its url for an event
+        let lowercasedUrl:String = url.absoluteString.lowercased()
+        guard TapCardView.webSdkCallbackSchemes.contains(where: { lowercasedUrl.hasPrefix($0) }) else { return }
+        // An event, not a page, so the web view must not try to load it
+        action = .cancel
+
         switch url.absoluteString {
         case _ where url.absoluteString.contains("onReady"):
             handleOnReady()
