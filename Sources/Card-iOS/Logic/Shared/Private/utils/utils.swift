@@ -1,6 +1,6 @@
 //
 //  utils.swift
-//  TapCardCheckOutKit
+//  Card-iOS
 //
 //  Created by Osama Rabie on 08/09/2023.
 //
@@ -10,7 +10,84 @@ import UIKit
 import CoreTelephony
 import SharedDataModels_iOS
 
-internal extension TapCardView {
+/// Everything the card sdk needs from the network: where the servers are, the encryption keys the
+/// headers are signed with, the cdn file that can override them, and the call that gets the card form
+internal class UrlBasedUtils {
+    //MARK: - Base urls & keys
+
+    /// The base url of the checkout mw, the config api lives under it
+    internal static var checkoutMWBaseURL:String = "https://mw-sdk.dev.tap.company/v2/"
+    /// The config api. Takes the card configuration and answers with the url of the card form to load
+    internal static var cardConfigApiUrl:String {
+        return "\(checkoutMWBaseURL)button/config"
+    }
+    /// The public key to use in case of sandbox transaction
+    internal static var sandboxEncryptionKey:String = """
+-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
+h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
+BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
+SZhWp4Mnd6wjVgXAsQIDAQAB
+-----END PUBLIC KEY-----
+"""
+    /// The public key to use in case of production transaction
+    internal static var productionEncryptionKey:String = """
+-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
+h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
+BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
+SZhWp4Mnd6wjVgXAsQIDAQAB
+-----END PUBLIC KEY-----
+"""
+    /// The encryption key the headers are signed with, picked by the merchant's public key
+    /// - Parameter publicKey: The merchant's public key pk_.....
+    internal static func publicEncryptionKey(for publicKey:String) -> String {
+        if publicKey.contains("test") {
+            return sandboxEncryptionKey
+        }else{
+            return productionEncryptionKey
+        }
+    }
+
+    //MARK: - CDN
+
+    /// The CDN file holding the encryption keys our backend wants us to use
+    internal static let cdnConfigurationURL:String = "https://tap-sdks.b-cdn.net/mobile/card/1.0.3/base_url.json"
+
+    /// Loads the encryption keys from the CDN, then calls back regardless of the result
+    /// as the embedded defaults are used as a fallback
+    /// - Parameter completion: Called once the CDN data has been loaded and applied. Not on the main thread
+    static func loadCDNConfiguration(completion: @escaping () -> Void = {}) {
+        guard let url:URL = URL(string: cdnConfigurationURL) else {
+            // Use the default embedded values as a fallback
+            completion()
+            return
+        }
+        var cdnRequest = URLRequest(url: url)
+        cdnRequest.timeoutInterval = 2
+        cdnRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        URLSession.shared.dataTask(with: cdnRequest) { data, response, error in
+            applyCDNConfiguration(data: data)
+            completion()
+        }.resume()
+    }
+
+    /// Saves the data loaded from the CDN to be used afterwards
+    /// - Parameter data: The data loaded from the CDN file
+    static func applyCDNConfiguration(data: Data?) {
+        guard let data = data else { return }
+        do {
+            if let cdnResponse:[String:String] = try JSONSerialization.jsonObject(with: data, options: []) as? [String: String],
+               let sandboxEncryptionKey:String = cdnResponse["testEncKey"],
+               let productionEncryptionKey:String = cdnResponse["prodEncKey"] {
+                UrlBasedUtils.sandboxEncryptionKey = sandboxEncryptionKey
+                UrlBasedUtils.productionEncryptionKey = productionEncryptionKey
+                // `baseURL` in this file is the old card wrapper page, which released versions still load.
+                // The config api is not that, so it is not taken from here
+            }
+        } catch {}
+    }
+
     //MARK: - Card form url
 
     ///  Asks the config api for the card form url.
@@ -22,9 +99,9 @@ internal extension TapCardView {
     ///  - Parameter configuration: The card configuration, as it should reach the card form
     ///  - Parameter headers: The application & mdn headers, from `generateApplicationHeader()`
     ///  - Parameter completion: Called with the card form url, or with the error that stopped it. Not on the main thread
-    func requestCardFormUrl(with configuration: [String : Any], headers: [String:String], completion: @escaping (_ cardFormUrl:URL?, _ error:String?) -> Void) {
-        guard let configApiUrl:URL = URL(string: TapCardView.cardConfigApiUrl) else {
-            completion(nil, "invalid config api url \(TapCardView.cardConfigApiUrl)")
+    static func requestCardFormUrl(with configuration: [String : Any], headers: [String:String], completion: @escaping (_ cardFormUrl:URL?, _ error:String?) -> Void) {
+        guard let configApiUrl:URL = URL(string: cardConfigApiUrl) else {
+            completion(nil, "invalid config api url \(cardConfigApiUrl)")
             return
         }
 
@@ -78,9 +155,10 @@ internal extension TapCardView {
     //MARK: - Network's headers
     
     /// Generates the mdn & the application required headers
-    func generateApplicationHeader() -> [String:String] {
+    /// - Parameter headersEncryptionPublicKey: The encryption key to be used
+    static func generateApplicationHeader(headersEncryptionPublicKey:String) -> [String:String] {
         return [
-            Constants.HTTPHeaderKey.application: applicationHeaderValue,
+            Constants.HTTPHeaderKey.application: applicationHeaderValue(headersEncryptionPublicKey: headersEncryptionPublicKey),
             Constants.HTTPHeaderKey.mdn: Crypter.encrypt(TapApplicationPlistInfo.shared.bundleIdentifier ?? "", using: headersEncryptionPublicKey) ?? ""
         ]
     }
@@ -88,9 +166,10 @@ internal extension TapCardView {
     
     
     /// HTTP headers that contains the device and app info
-    private var applicationHeaderValue: String {
+    /// - Parameter headersEncryptionPublicKey: The encryption key to be used
+    static private func applicationHeaderValue(headersEncryptionPublicKey:String) -> String {
         
-        var applicationDetails = applicationStaticDetails()
+        var applicationDetails = applicationStaticDetails(headersEncryptionPublicKey: headersEncryptionPublicKey)
         
         let localeIdentifier = "en"
         
@@ -102,8 +181,9 @@ internal extension TapCardView {
         return result
     }
     
-    /// A computed variable that generates at access time the required static headers by the server.
-    func applicationStaticDetails() -> [String: String] {
+    /// Generates at access time the required static headers by the server.
+    /// - Parameter headersEncryptionPublicKey: The encryption key to be used
+    static func applicationStaticDetails(headersEncryptionPublicKey:String) -> [String: String] {
         
         /*guard let bundleID = TapApplicationPlistInfo.shared.bundleIdentifier, !bundleID.isEmpty else {
          
@@ -200,7 +280,7 @@ internal extension TapCardView {
     }
     
     
-    func getDeviceCode() -> String? {
+    static func getDeviceCode() -> String? {
         var systemInfo = utsname()
         uname(&systemInfo)
         let modelCode = withUnsafePointer(to: &systemInfo.machine) {

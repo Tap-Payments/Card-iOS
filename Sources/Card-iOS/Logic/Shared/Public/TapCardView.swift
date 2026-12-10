@@ -1,5 +1,5 @@
 //
-//  WebCardView.swift
+//  TapCardView.swift
 //  TapCardCheckOutKit
 //
 //  Created by MahmoudShaabanAllam on 07/09/2023.
@@ -23,28 +23,6 @@ import SwiftEntryKit
     internal var cardNumber:String = ""
     /// Holds a reference to the prefilling card expiry if  any
     internal var cardExpiry:String = ""
-    /// The base url of the checkout mw, the config api lives under it
-    internal static var checkoutMWBaseURL:String = "https://mw-sdk.dev.tap.company/v2/"
-    /// The config api. Takes the card configuration and answers with the url of the card form to load
-    internal static var cardConfigApiUrl:String {
-        return "\(checkoutMWBaseURL)button/config"
-    }
-    internal static var sandboxKey:String = """
------BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
-h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
-BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
-SZhWp4Mnd6wjVgXAsQIDAQAB
------END PUBLIC KEY-----
-"""
-    internal static var productionKey:String = """
------BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
-h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
-BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
-SZhWp4Mnd6wjVgXAsQIDAQAB
------END PUBLIC KEY-----
-"""
     /// Defines the scanner object to be called whenever needed
     internal var fullScanner:TapFullScreenScannerViewController?
     /// Defines the UIViewController passed from the parent app to present the scanner controller within
@@ -56,13 +34,9 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
-    /// The headers encryption key
+    /// The headers encryption key, picked by the public key the card was configured with
     internal var headersEncryptionPublicKey:String {
-        if getCardKey().contains("test") {
-            return TapCardView.sandboxKey
-        }else{
-            return TapCardView.productionKey
-        }
+        return UrlBasedUtils.publicEncryptionKey(for: getCardKey())
     }
     //MARK: - Init methods
     override init(frame: CGRect) {
@@ -85,7 +59,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     
     /// Used to open a url inside the Tap card web sdk.
     /// - Parameter url: The url needed to load.
-    private func openUrl(url: URL?) {
+    internal func openUrl(url: URL?) {
         guard let url = url else { return }
         // Store it for further usages
         currentlyLoadedCardConfigurations = url
@@ -176,116 +150,6 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     }
     
     
-    /// Will handle passing the scanned data to the web based sdk
-    /// - Parameter with scannedCard: The card data needed to be passed to the web card sdk
-    internal func handleScanner(with scannedCard:TapCard) {
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(scannedCard.tapCardNumber ?? "")',expiryDate: '\(scannedCard.tapCardExpiryMonth ?? "")/\(scannedCard.tapCardExpiryYear ?? "")',cvv: '\(scannedCard.tapCardCVV ?? "")',cardHolderName: '\(scannedCard.tapCardName ?? "")'})")
-    }
-    
-    /// Will do needed logic post getting a message from the web sdk that it is ready to be displayd
-    internal func handleOnReady() {
-        // Give a moment for the iFrame to be fully rendered
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500)) {
-            self.delegate?.onReady?()
-            self.prefillCardData()
-        }
-    }
-    
-    /// Will check if card number and expiry are passed by merchant, will ask the web sdk to fill them in
-    internal func prefillCardData() {
-        guard cardNumber.count > 6 else {
-            cardNumber = ""
-            cardExpiry = ""
-            return
-        }
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(cardNumber)',expiryDate: '\(cardExpiry)',cvv: '',cardHolderName: ''})")
-        cardNumber = ""
-        cardExpiry = ""
-    }
-    
-    
-    /// Will handle & starte the redirection process when called
-    /// - Parameter data: The data string fetched from the url parameter
-    internal func handleRedirection(data:String) {
-        // let us make sure we have the data we need to start such a process
-        guard let cardRedirection:CardRedirection = try? CardRedirection(data),
-              let _:String = cardRedirection.threeDsUrl,
-              let _:String = cardRedirection.redirectUrl else {
-            // This means, there is such an error from the integration with web sdk
-            delegate?.onError?(data: "Failed to start authentication process")
-            return
-        }
-        
-        // This means we are ok to start the authentication process
-        let threeDsView:ThreeDSView = .init(frame: .zero)
-        // Set to web view the needed urls
-        threeDsView.cardRedirectionData = cardRedirection
-        // Set the selected card locale for correct semantic rendering
-        threeDsView.selectedLocale = getCardLocale()
-        // Set to web view what should it when the process is canceled by the user
-        threeDsView.threeDSCanceled = {
-            // reload the card data
-            self.openUrl(url: self.currentlyLoadedCardConfigurations)
-            // inform the merchant
-            self.delegate?.onError?(data: "Payer canceled three ds process")
-            // dismiss the threeds page
-            SwiftEntryKit.dismiss()
-        }
-        // Hide or show the powered by tap based on coming parameter
-        threeDsView.poweredByTapView.isHidden = !(cardRedirection.powered ?? true)
-        // Set to web view what should it when the process is completed by the user
-        threeDsView.redirectionReached = { redirectionUrl in
-            SwiftEntryKit.dismiss {
-                DispatchQueue.main.async {
-                    self.passRedirectionDataToSDK(rediectionUrl: redirectionUrl)
-                }
-            }
-        }
-        // Set to web view what should it do when the content is loaded in the background
-        threeDsView.idleForWhile = {
-            DispatchQueue.main.async {
-                SwiftEntryKit.display(entry: threeDsView, using: threeDsView.swiftEntryAttributes())
-            }
-        }
-        // Tell it to start rendering 3ds content in background
-        threeDsView.startLoading()
-        
-    }
-    
-    /// Tells the web sdk the process is finished with the data from backend
-    /// - Parameter rediectionUrl: The url with the needed data coming from back end at the end of the currently running process
-    internal func passRedirectionDataToSDK(rediectionUrl:String) {
-        webView?.evaluateJavaScript("window.loadAuthentication('\(rediectionUrl)')")
-        //generateTapToken()
-    }
-    
-    
-    /// Starts the scanning process if all requirements are met
-    internal func scanCard() {
-        //Make sure we have something to present within
-        guard let presentScannerIn = presentScannerIn else {
-            let error:[String:String] = ["error":"In order to be able to use the scanner, you need to reconfigure the card and pass presentScannerIn"]
-            delegate?.onError?(data: String(data: try! JSONSerialization.data(
-                withJSONObject: error,
-                options: []), encoding: .utf8) ?? "In order to be able to use the scanner, you need to reconfigure the card and pass presentScannerIn")
-            return }
-        let scannerController:TapScannerViewController = .init()
-        scannerController.delegate = self
-        //scannerController.modalPresentationStyle = .overCurrentContext
-        // Second grant the authorization to use the camera
-        AVCaptureDevice.requestAccess(for: AVMediaType.video) { response in
-            if response {
-                //access granted
-                DispatchQueue.main.async {
-                    presentScannerIn.present(scannerController, animated: true)
-                    //SwiftEntryKit.display(entry: scannerController, using: ThreeDSView().swiftEntryAttributes())
-                }
-            }else {
-                self.delegate?.onError?(data: "{\"error\":\"The user didn't approve accessing the camera.\"}")
-            }
-        }
-    }
-    
     //MARK: - Public init methods
     /*///  configures the tap card sdk with the needed configurations for it to work
     ///  - Parameter config: The configurations model
@@ -328,36 +192,10 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
 
         // Then we need to load base url and encryption keys from cdn
         // We will first need to try to load the latest base url from the CDN to make sure our backend doesn't want us to look somewhere else
-        if let url = URL(string: "https://tap-sdks.b-cdn.net/mobile/card/1.0.3/base_url.json") {
-            var cdnRequest = URLRequest(url: url)
-            cdnRequest.timeoutInterval = 2
-            cdnRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-            URLSession.shared.dataTask(with: cdnRequest) { data, response, error in
-                self.setLoadedDataFromCDN(data: data)
-                // we need to update the intent with the sdk info
-                self.postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
-              }.resume()
-        }else{
-            // Use the default embedded values as a fallback of all we need to update the intent with the sdk info
-            postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
+        UrlBasedUtils.loadCDNConfiguration {
+            // we need to ask the config api for the card form
+            self.postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
         }
-    }
-    
-    /// Saves the data loaded from the CDN to be used afterwards
-    /// - Parameter data: The data loaded from the CDN file
-    internal func setLoadedDataFromCDN(data: Data?) {
-        if let data = data {
-            do {
-                if let cdnResponse:[String:String] = try JSONSerialization.jsonObject(with: data, options: []) as? [String: String],
-                   let sandboxEncryptionKey:String = cdnResponse["testEncKey"],
-                   let productionEncryptionKey:String = cdnResponse["prodEncKey"] {
-                    TapCardView.sandboxKey = sandboxEncryptionKey
-                    TapCardView.productionKey = productionEncryptionKey
-                    // `baseURL` in this file is the old card wrapper page, which released versions still load.
-                    // The config api is not that, so it is not taken from here
-                }
-            } catch {}
-         }
     }
 
 
@@ -366,8 +204,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// - Parameter delegate: The card delegate
     internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
         // Generated now and not earlier, so they are encrypted with the keys the cdn just gave us
-        let headers:[String:String] = generateApplicationHeader()
-        requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
+        let headers:[String:String] = UrlBasedUtils.generateApplicationHeader(headersEncryptionPublicKey: headersEncryptionPublicKey)
+        UrlBasedUtils.requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
             DispatchQueue.main.async {
                 guard let cardFormUrl = cardFormUrl else {
                     self.delegate?.onError?(data: "{error:\(error ?? "Failed to load the card form")}")
