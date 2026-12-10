@@ -1,5 +1,5 @@
 //
-//  WebCardView.swift
+//  TapCardView.swift
 //  TapCardCheckOutKit
 //
 //  Created by MahmoudShaabanAllam on 07/09/2023.
@@ -61,11 +61,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     }
     /// The headers encryption key
     internal var headersEncryptionPublicKey:String {
-        if getCardKey().contains("test") {
-            return TapCardView.sandboxKey
-        }else{
-            return TapCardView.productionKey
-        }
+        return UrlBasedUtils.publicEncryptionKey(for: getCardKey())
     }
     //MARK: - Init methods
     override init(frame: CGRect) {
@@ -376,18 +372,9 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
 
         // Then we need to load base url and encryption keys from cdn
         // We will first need to try to load the latest base url from the CDN to make sure our backend doesn't want us to look somewhere else
-        if let url = URL(string: "https://tap-sdks.b-cdn.net/mobile/card/1.0.3/base_url.json") {
-            var cdnRequest = URLRequest(url: url)
-            cdnRequest.timeoutInterval = 2
-            cdnRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-            URLSession.shared.dataTask(with: cdnRequest) { data, response, error in
-                self.setLoadedDataFromCDN(data: data)
-                // we need to update the intent with the sdk info
-                self.postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
-              }.resume()
-        }else{
-            // Use the default embedded values as a fallback of all we need to update the intent with the sdk info
-            postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
+        UrlBasedUtils.loadCDNConfiguration {
+            // we need to ask the config api for the card form
+            self.postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
         }
     }
     
@@ -416,8 +403,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// - Parameter delegate: The card delegate
     internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
         // Generated now and not earlier, so they are encrypted with the keys the cdn just gave us
-        let headers:[String:String] = generateApplicationHeader()
-        requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
+        let headers:[String:String] = UrlBasedUtils.generateApplicationHeader(headersEncryptionPublicKey: headersEncryptionPublicKey)
+        UrlBasedUtils.requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
             DispatchQueue.main.async {
                 guard let cardFormUrl = cardFormUrl else {
                     self.delegate?.onError?(data: "{error:\(error ?? "Failed to load the card form")}")
