@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'Card-iOS'
-  s.version          = '1.0.10'
+  s.version          = '1.0.11'
   s.summary          = 'From the shelf card processing library provided by Tap Payments'
   s.homepage         = 'https://github.com/Tap-Payments/Card-iOS'
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
@@ -15,7 +15,8 @@ Pod::Spec.new do |s|
   s.dependency 'SwiftEntryKit'
   s.dependency 'SharedDataModels-iOS'
   s.dependency 'TapCardScannerWebWrapper-iOS'
-  s.dependency 'TapFontKit-iOS'
+  # 0.0.13+ ships the Lato and Tajawal licences (OFL) with the fonts.
+  s.dependency 'TapFontKit-iOS', '>= 0.0.13', '< 1.0'
   
   
 end
