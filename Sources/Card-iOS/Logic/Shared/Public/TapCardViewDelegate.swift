@@ -70,6 +70,14 @@ import Foundation
     /// Will be fired whenever there is an error related to the card connectivity or apis
     /// - Parameter data: includes a JSON format for the error description and error
     @objc optional func onError(data: String)
+    /// Will be fired whenever the customer cancels, ex backs out of the 3ds page. The card form keeps what was typed
+    @objc optional func onCanceled()
+    /// Will be fired when the customer taps the scan card button. The sdk opens the scanner itself,
+    /// this only lets you know it happened
+    @objc optional func onScannerClick()
+    /// Will be fired when the customer has to be authenticated on a 3ds page, before it is shown
+    /// - Parameter data: json data describing the 3ds page to be displayed
+    @objc optional func onThreeDSRedirect(data: String)
     /// Will be fired whenever the card element changes its height for your convience
     /// - Parameter height: The new needed height
     @objc optional func onHeightChange(height: Double)

@@ -30,6 +30,12 @@ class PoweredByTapView: UIView {
     }
     /// A callback to do when the back button is clicked
     var backButtonClicked:()->() = {}
+    /// Whether the powered by tap logo shows. Only the logo, the back button stays either way so
+    /// there is always a way out of the page
+    var showsPoweredByTapImage:Bool {
+        get { !poweredByTapImageView.isHidden }
+        set { poweredByTapImageView.isHidden = !newValue }
+    }
     
     //MARK: - Init methods
     override init(frame: CGRect) {
