@@ -47,13 +47,27 @@ While you can certainly use the sandbox keys available within our sample app whi
 ![enter image description here](https://i.ibb.co/RQ9Hxms/Screenshot-2023-10-17-at-12-31-36-PM.png)
 
 ## CocoaPods
-1. Add this to your pod file:
-2. `pod Card-iOS`
-3. Run this in terminal :
- ```
- pod install
- pod update
- ```
+CocoaPods installs Card-iOS **1.0.10**, the last version on CocoaPods trunk.
+
+1. Add Card-iOS to your Podfile, with the `post_install` hook below. Card-iOS 1.0.10 depends on SwiftEntryKit 2.0.0, whose pod declares iOS 9.0, and Xcode 27 only builds for iOS 15.0 and later. Without the hook the build fails with an `IPHONEOS_DEPLOYMENT_TARGET` error. If your Podfile already has a `post_install` block, put the loop inside it.
+
+    ```ruby
+    platform :ios, '15.0'
+
+    target 'YourApp' do
+      pod 'Card-iOS'
+    end
+
+    post_install do |installer|
+      installer.pods_project.targets.each do |target|
+        target.build_configurations.each do |config|
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+        end
+      end
+    end
+    ```
+
+2. Run `pod install`.
 
 # Step 4: Integrating Card-iOS[](https://developers.tap.company/docs/card-sdk-ios#step-4--integrating-card-ios)
 
