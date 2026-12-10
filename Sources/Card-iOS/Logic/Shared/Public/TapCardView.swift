@@ -104,6 +104,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     private func setupWebView() {
         // Creates needed configuration for the web view
         let config = WKWebViewConfiguration()
+        // The card form is not something to pinch out of shape or double tap into
+        config.tap_disableZoom()
         webView = WKWebView(frame: .zero, configuration: config)
         installUserScripts()
         // Let us make sure it is of a clear background and opaque, not to interfer with the merchant's app background
@@ -353,6 +355,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     ///  - Parameter presentScannerIn: We will need a reference to the controller that we can present from the card scanner feature
     @objc public func initTapCardSDK(configDict: [String : Any], delegate: TapCardViewDelegate? = nil, presentScannerIn:UIViewController? = nil, cardNumber:String = "", cardExpiry:String = "") {
         
+        // Whatever the last configuration left on screen does not belong to this one
+        teardown()
         self.delegate = delegate
         self.presentScannerIn = presentScannerIn ?? self.parentViewController
         // Remove any non numerical charachters for passed card number and date
