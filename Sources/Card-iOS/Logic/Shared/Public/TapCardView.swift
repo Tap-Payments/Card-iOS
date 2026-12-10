@@ -252,14 +252,17 @@ import SwiftEntryKit
     internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
         // Generated now and not earlier, so they are encrypted with the keys the cdn just gave us
         let headers:[String:String] = UrlBasedUtils.generateApplicationHeader(headersEncryptionPublicKey: headersEncryptionPublicKey)
+        NSLog("TapCard: asking the config api for the card form")
         UrlBasedUtils.requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
             DispatchQueue.main.async {
                 guard let cardFormUrl = cardFormUrl else {
+                    NSLog("TapCard: the card form did not load, \(error ?? "no reason given")")
                     // Valid json, so a merchant parsing it does not trip over it
                     let errorData:Data? = try? JSONSerialization.data(withJSONObject: ["error": error ?? "Failed to load the card form"])
                     self.delegate?.onError?(data: errorData.flatMap { String(data: $0, encoding: .utf8) } ?? "{\"error\":\"Failed to load the card form\"}")
                     return
                 }
+                NSLog("TapCard: loading the card form")
                 self.openUrl(url: cardFormUrl)
             }
         }

@@ -67,6 +67,9 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         cdnRequest.timeoutInterval = 2
         cdnRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         URLSession.shared.dataTask(with: cdnRequest) { data, response, error in
+            if data == nil {
+                NSLog("TapCard: the cdn configuration did not load, using the embedded keys. \(error?.localizedDescription ?? "")")
+            }
             applyCDNConfiguration(data: data)
             completion()
         }.resume()
