@@ -169,6 +169,14 @@ extension TapCardSDKExample: TapCardViewDelegate {
         button.isEnabled = isCardDataValid
     }
 
+    func onScannerClick() {
+        eventsTextView.text = "\n\n========\n\nonScannerClick\(eventsTextView.text ?? "")"
+    }
+
+    func onThreeDSRedirect(data: String) {
+        eventsTextView.text = "\n\n========\n\nonThreeDSRedirect \(data)\(eventsTextView.text ?? "")"
+    }
+
     func onError(data: String) {
         //print("CardWebSDKExample onError \(data)")
         eventsTextView.text = "\n\n========\n\nonError \(data)\(eventsTextView.text ?? "")"

@@ -22,9 +22,12 @@ extension TapCardView {
         case _ where url.absoluteString.contains(CallBackSchemeEnum.onReady.rawValue):
             handleOnReady()
         case _ where url.absoluteString.contains(CallBackSchemeEnum.onError.rawValue):
-            delegate?.onError?(data: tap_extractDataFromUrl(url.absoluteURL))
+            delegate?.onError?(data: tap_extractDataFromUrl(url, for: "data", shouldBase64Decode: true))
         case _ where url.absoluteString.contains(CallBackSchemeEnum.onSuccess.rawValue):
-            delegate?.onSuccess?(data: tap_extractDataFromUrl(url.absoluteURL))
+            delegate?.onSuccess?(data: tap_extractDataFromUrl(url, for: "data", shouldBase64Decode: true))
+        case _ where url.absoluteString.contains(CallBackSchemeEnum.onCancel.rawValue):
+            // The payer canceled from inside the page itself, as Pay-Button reports it
+            delegate?.onCanceled?()
         default:
             return false
         }

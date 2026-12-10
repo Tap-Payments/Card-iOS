@@ -18,6 +18,9 @@ extension TapCardView {
     /// pages for `keyword`, then hand the whole url back
     /// - Parameter data: The decoded json the card form sent with `on3dsRedirect`
     internal func handleRedirection(data:String) {
+        // Let the merchant see it either way, some integrators drive their own ui from it
+        delegate?.onThreeDSRedirect?(data: data)
+
         // Make sure we have what it takes to run the process
         guard let cardRedirection:CardRedirection = try? CardRedirection(data),
               let threeDsUrl:String = cardRedirection.threeDsUrl, !threeDsUrl.isEmpty,

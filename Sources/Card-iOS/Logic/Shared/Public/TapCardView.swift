@@ -219,7 +219,9 @@ import SwiftEntryKit
         UrlBasedUtils.requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
             DispatchQueue.main.async {
                 guard let cardFormUrl = cardFormUrl else {
-                    self.delegate?.onError?(data: "{error:\(error ?? "Failed to load the card form")}")
+                    // Valid json, so a merchant parsing it does not trip over it
+                    let errorData:Data? = try? JSONSerialization.data(withJSONObject: ["error": error ?? "Failed to load the card form"])
+                    self.delegate?.onError?(data: errorData.flatMap { String(data: $0, encoding: .utf8) } ?? "{\"error\":\"Failed to load the card form\"}")
                     return
                 }
                 self.openUrl(url: cardFormUrl)
