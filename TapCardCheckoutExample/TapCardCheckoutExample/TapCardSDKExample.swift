@@ -6,7 +6,6 @@
 
 import UIKit
 import Card_iOS
-import Toast
 
 class TapCardSDKExample: UIViewController {
     @IBOutlet weak var tapCardView: TapCardView!
@@ -154,13 +153,6 @@ extension TapCardSDKExample: TapCardViewDelegate {
     func onSuccess(data: String) {
         //print("CardWebSDKExample onSuccess \(data)")
         eventsTextView.text = "\n\n========\n\nonSuccess \(data)\(eventsTextView.text ?? "")"
-        
-        let config = ToastConfiguration(direction: .top, dismissBy: [.tap,.swipe(direction: .toTop),.time(time: 4.0)])
-        
-        let toast = Toast.text("For another 3ds create a new Order#", subtitle: "From the options, select Random Trx", config: config)
-        toast.enableTapToClose()
-        toast.show()
-
     }
     
     func onCanceled() {
