@@ -248,6 +248,19 @@ class ViewController: UIViewController, TapCardViewDelegate {
 }
 ```
 
+### Copy and cut in the card fields
+
+From 1.0.11, the payer can't copy or cut text out of the card fields (card number, expiry, CVV,
+card holder name). Pasting still works. This is on by default. To allow copying, set
+`disableCopyAndCut` before you call `initTapCardSDK`:
+
+```swift
+tapCardView.disableCopyAndCut = false
+tapCardView.initTapCardSDK(configDict: self.parameters, delegate: self)
+```
+
+The setting applies from the next load of the card form.
+
 
 ###  Tokenise the card[](https://developers.tap.company/docs/card-sdk-ios#tokenise-the-card)
 
