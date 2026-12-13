@@ -8,171 +8,56 @@
 import Foundation
 import UIKit
 
-/// VisualEffectView is a dynamic background blur view.
+/// The blurred, tinted background of the "Powered by Tap" bar.
+///
+/// Uses public UIKit API only: a system material blur with a tint layer on top. Earlier versions
+/// reached into private UIKit classes (`_UICustomBlurEffect`, `_UIVisualEffectBackdropView`) to set
+/// a custom blur radius, which breaks across iOS versions and risks App Store rejection.
 internal class CardVisualEffectView: UIVisualEffectView {
-    
-    /// Returns the instance of UIBlurEffect.
-    private let blurEffect = (NSClassFromString("_UICustomBlurEffect") as! UIBlurEffect.Type).init()
-    
-    /**
-     Tint color.
-     
-     The default value is nil.
-     */
-    open var colorTint: UIColor? {
-        get {
-            if #available(iOS 14, *) {
-                return ios14_colorTint
-            } else {
-                return _value(forKey: .colorTint)
-            }
-        }
-        set {
-            if #available(iOS 14, *) {
-                ios14_colorTint = newValue
-            } else {
-                _setValue(newValue, forKey: .colorTint)
-            }
-        }
+
+    /// Draws the tint above the blur.
+    private let tintView = UIView()
+
+    /// Tint color. The default value is nil.
+    var colorTint: UIColor? {
+        didSet { applyTint() }
     }
-    
-    /**
-     Tint color alpha.
-     
-     Don't use it unless `colorTint` is not nil.
-     The default value is 0.0.
-     */
-    open var colorTintAlpha: CGFloat {
-        get { return _value(forKey: .colorTintAlpha) ?? 0.0 }
-        set {
-            if #available(iOS 14, *) {
-                ios14_colorTint = ios14_colorTint?.withAlphaComponent(newValue)
-            } else {
-                _setValue(newValue, forKey: .colorTintAlpha)
-            }
-        }
+
+    /// Tint color alpha, used when `colorTint` is set. The default value is 0.0.
+    var colorTintAlpha: CGFloat = 0 {
+        didSet { applyTint() }
     }
-    
-    /**
-     Blur radius.
-     
-     The default value is 0.0.
-     */
-    open var blurRadius: CGFloat {
-        get {
-            if #available(iOS 14, *) {
-                return ios14_blurRadius
-            } else {
-                return _value(forKey: .blurRadius) ?? 0.0
-            }
-        }
-        set {
-            if #available(iOS 14, *) {
-                ios14_blurRadius = newValue
-            } else {
-                _setValue(newValue, forKey: .blurRadius)
-            }
-        }
-    }
-    
-    /**
-     Scale factor.
-     
-     The scale factor determines how content in the view is mapped from the logical coordinate space (measured in points) to the device coordinate space (measured in pixels).
-     
-     The default value is 1.0.
-     */
-    open var scale: CGFloat {
-        get { return _value(forKey: .scale) ?? 1.0 }
-        set { _setValue(newValue, forKey: .scale) }
-    }
-    
+
+    /// Kept so callers compile unchanged. The public API has no custom blur radius: the system
+    /// material decides it.
+    var blurRadius: CGFloat = 0
+
+    /// Kept so callers compile unchanged; not used.
+    var scale: CGFloat = 1
+
     // MARK: - Initialization
-    
+
     public override init(effect: UIVisualEffect?) {
         super.init(effect: effect)
-        
-        scale = 1
+        commonInit()
     }
-    
+
     required public init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
-        
-        scale = 1
+        commonInit()
     }
-    
-}
 
-// MARK: - Helpers
-
-private extension CardVisualEffectView {
-    
-    /// Returns the value for the key on the blurEffect.
-    func _value<T>(forKey key: Key) -> T? {
-        return blurEffect.value(forKeyPath: key.rawValue) as? T
-    }
-    
-    /// Sets the value for the key on the blurEffect.
-    func _setValue<T>(_ value: T?, forKey key: Key) {
-        blurEffect.setValue(value, forKeyPath: key.rawValue)
-        if #available(iOS 14, *) {} else {
-            self.effect = blurEffect
+    private func commonInit() {
+        if effect == nil {
+            effect = UIBlurEffect(style: .systemUltraThinMaterial)
         }
+        tintView.frame = contentView.bounds
+        tintView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        tintView.isUserInteractionEnabled = false
+        contentView.addSubview(tintView)
     }
-    
-    enum Key: String {
-        case colorTint, colorTintAlpha, blurRadius, scale
-    }
-    
-}
 
-// ["grayscaleTintLevel", "grayscaleTintAlpha", "lightenGrayscaleWithSourceOver", "colorTint", "colorTintAlpha", "colorBurnTintLevel", "colorBurnTintAlpha", "darkeningTintAlpha", "darkeningTintHue", "darkeningTintSaturation", "darkenWithSourceOver", "blurRadius", "saturationDeltaFactor", "scale", "zoom"]
-
-
-@available(iOS 14, *)
-internal extension UIVisualEffectView {
-    var ios14_blurRadius: CGFloat {
-        get {
-            return gaussianBlur?.requestedValues?["inputRadius"] as? CGFloat ?? 0
-        }
-        set {
-            prepareForChanges()
-            gaussianBlur?.requestedValues?["inputRadius"] = newValue
-            applyChanges()
-        }
-    }
-    var ios14_colorTint: UIColor? {
-        get {
-            return sourceOver?.value(forKeyPath: "color") as? UIColor
-        }
-        set {
-            prepareForChanges()
-            sourceOver?.setValue(newValue, forKeyPath: "color")
-            sourceOver?.perform(Selector(("applyRequestedEffectToView:")), with: overlayView)
-            applyChanges()
-            overlayView?.backgroundColor = newValue
-        }
-    }
-}
-
-private extension UIVisualEffectView {
-    var backdropView: UIView? {
-        return subview(of: NSClassFromString("_UIVisualEffectBackdropView"))
-    }
-    var overlayView: UIView? {
-        return subview(of: NSClassFromString("_UIVisualEffectSubview"))
-    }
-    var gaussianBlur: NSObject? {
-        return backdropView?.value(forKey: "filters", withFilterType: "gaussianBlur")
-    }
-    var sourceOver: NSObject? {
-        return overlayView?.value(forKey: "viewEffects", withFilterType: "sourceOver")
-    }
-    func prepareForChanges() {
-        self.effect = UIBlurEffect(style: .light)
-        gaussianBlur?.setValue(1.0, forKeyPath: "requestedScaleHint")
-    }
-    func applyChanges() {
-        backdropView?.perform(Selector(("applyRequestedFilterEffects")))
+    private func applyTint() {
+        tintView.backgroundColor = colorTint?.withAlphaComponent(colorTintAlpha)
     }
 }
