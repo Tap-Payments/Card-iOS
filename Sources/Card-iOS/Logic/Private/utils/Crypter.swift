@@ -27,13 +27,15 @@ class Crypter {
         guard let secKey = publicSecKey(fromPEM: key),
               let clear = string.data(using: .utf8) else { return nil }
         
-        while true {
+        // A ciphertext ending in "AA==" is encrypted again (kept from earlier versions; PKCS#1 v1.5
+        // padding is random, so a retry gives another ending). Bounded so it can never loop forever.
+        var resultString: String?
+        for _ in 0..<8 {
             guard let encrypted = encryptPKCS1(clear, with: secKey) else { return nil }
-            let resultString = encrypted.base64EncodedString()
-            if !resultString.hasSuffix("AA==") {
-                return resultString
-            }
+            resultString = encrypted.base64EncodedString()
+            if resultString?.hasSuffix("AA==") == false { break }
         }
+        return resultString
     }
     
     // MARK: - Private -

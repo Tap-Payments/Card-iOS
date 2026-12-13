@@ -61,7 +61,15 @@ class ThreeDSView: UIView {
     
     /// Starts loading the urls
     func startLoading() {
-        webView?.load(URLRequest(url: URL(string: cardRedirectionData.threeDsUrl!)!))
+        guard let url = ThreeDSView.secureURL(from: cardRedirectionData.threeDsUrl) else { return }
+        webView?.load(URLRequest(url: url))
+    }
+    
+    /// - Returns: the 3DS page url when it parses and is https; the issuer's page can be on any host.
+    static func secureURL(from string:String?) -> URL? {
+        guard let string = string, let url = URL(string: string),
+              url.scheme?.lowercased() == "https", url.host != nil else { return nil }
+        return url
     }
 }
 
