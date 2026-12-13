@@ -182,22 +182,41 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
                        cardHolderName: scannedCard.tapCardName ?? "")
     }
     
-    /// Calls a function of the card web page with `arguments` passed as JavaScript values, never as
+    /// Calls a function of the card web page, passing each argument as a JSON literal, never as
     /// script source, so no value can inject code into the page that holds the card fields.
-    /// - Parameter functionBody: The script to run; it reads the values by their argument names.
-    /// - Parameter arguments: The values to pass, by name.
-    internal func callWebSDK(_ functionBody:String, arguments:[String:Any] = [:]) {
+    ///
+    /// It uses `evaluateJavaScript`, not `callAsyncJavaScript`: built with Xcode 27, the Swift form
+    /// of `callAsyncJavaScript` links `libswiftWebKit.dylib`, which iOS 18 and older don't have,
+    /// so every app would be killed at launch there.
+    /// - Parameter function: The page function to call, e.g. `window.fillCardInputs`.
+    /// - Parameter arguments: The values to pass: strings, numbers, booleans, arrays or dictionaries.
+    internal func callWebSDK(_ function:String, _ arguments:Any...) {
+        let literals = arguments.compactMap(TapCardView.jsLiteral)
+        // A value that can't be encoded is dropped from the call, never pasted in as text.
+        guard literals.count == arguments.count else { return }
+        let script = "\(function)(\(literals.joined(separator: ",")))"
         DispatchQueue.main.async {
-            self.webView?.callAsyncJavaScript(functionBody, arguments: arguments, in: nil, in: .page, completionHandler: nil)
+            self.webView?.evaluateJavaScript(script, completionHandler: nil)
         }
+    }
+
+    /// A JavaScript literal for a value. JSON is valid JavaScript, and `JSONSerialization` escapes
+    /// quotes, backslashes and control characters. U+2028 and U+2029, which JSON allows in a string
+    /// but older JavaScript engines treat as line breaks, are escaped as well.
+    internal static func jsLiteral(_ value:Any) -> String? {
+        guard JSONSerialization.isValidJSONObject([value]),
+              let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]),
+              let json = String(data: data, encoding: .utf8) else { return nil }
+        return json.replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+                   .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
     }
     
     /// Asks the web sdk to fill the card fields
     internal func fillCardInputs(cardNumber:String, expiryDate:String, cvv:String, cardHolderName:String) {
-        callWebSDK("window.fillCardInputs(card)", arguments: ["card": ["cardNumber": cardNumber,
-                                                                         "expiryDate": expiryDate,
-                                                                         "cvv": cvv,
-                                                                         "cardHolderName": cardHolderName]])
+        callWebSDK("window.fillCardInputs", ["cardNumber": cardNumber,
+                                             "expiryDate": expiryDate,
+                                             "cvv": cvv,
+                                             "cardHolderName": cardHolderName])
     }
     
     /// Will do needed logic post getting a message from the web sdk that it is ready to be displayd
@@ -274,7 +293,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Tells the web sdk the process is finished with the data from backend
     /// - Parameter rediectionUrl: The url with the needed data coming from back end at the end of the currently running process
     internal func passRedirectionDataToSDK(rediectionUrl:String) {
-        callWebSDK("window.loadAuthentication(url)", arguments: ["url": rediectionUrl])
+        callWebSDK("window.loadAuthentication", rediectionUrl)
         //generateTapToken()
     }
     
@@ -404,7 +423,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     @objc public func generateTapToken() {
         // Let us instruct the card sdk to start the tokenizaion process
         endEditing(true)
-        callWebSDK("window.generateTapToken()")
+        callWebSDK("window.generateTapToken")
     }
     
     private func update(dictionary dict: inout [String: Any], at keys: [String], with value: Any) {
