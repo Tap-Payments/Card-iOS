@@ -8,7 +8,7 @@ Integrating iOS Card SDK in your application
 - [Step 1: Requirements](#step-1-requirements)
 - [Step 2: Get Your Public Keys](#step-2-get-your-public-keys)
 - [Step 3: Installation](#step-3-installation)
-  - [Using more than one Tap SDK](#using-more-than-one-tap-sdk)
+  - [Using more than one Tap SDK](MULTIPLE_TAP_SDKS.md)
 - [Step 4: Integrating Card-iOS](#step-4-integrating-card-ios)
   - [Copy and cut in the card fields](#copy-and-cut-in-the-card-fields)
 - [Step 5: Tokenize the Card](#step-5-tokenize-the-card)
@@ -49,10 +49,8 @@ While you can certainly use the sandbox keys available within our sample app whi
 
 # Step 3: Installation[](https://developers.tap.company/docs/card-sdk-ios#step-3-installation)
 
-## Using more than one Tap SDK
-
 > [!IMPORTANT]
-> If your app also uses Checkout-IOS or TapApplePayKit-iOS, add all of Tap's SDKs the same way: all with Swift Package Manager, or all with CocoaPods. Card-iOS and Checkout-IOS share four libraries (`TapSwiftEntryKit`, `SharedDataModels-iOS`, `TapCardScannerWebWrapper-iOS` and `TapFontKit-iOS`), and all three use `TapCardVlidatorKit-iOS`. With a mix, the app gets those libraries twice.
+> If your app also uses Checkout-IOS or TapApplePayKit-iOS, add all of Tap's SDKs the same way. See [Using more than one Tap SDK](MULTIPLE_TAP_SDKS.md).
 
 ## Swift Package Manager
 1. Open your project's settings.
@@ -564,10 +562,6 @@ func  onInvalidInput(invalid:  Bool)  {
 	}
 }
 ```
-
-> 👍
-> 
-> Also, once you correctly trigger the interface, you should expect to hear back from the SDK in one of two callbacks, onSuccess or onError.
 
 #  Full Code Sample
 
