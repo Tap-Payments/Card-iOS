@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.resource_bundles = {
     'Card-iOS_Card-iOS' => ['Sources/Card-iOS/Resources/**/*.{xcassets,json,xib,pdf,png,gif,storyboard,xcdatamodeld,lproj}']
   }  
-  s.dependency 'SwiftEntryKit'
+  s.dependency 'TapSwiftEntryKit'
   s.dependency 'SharedDataModels-iOS'
   s.dependency 'TapCardScannerWebWrapper-iOS'
   # 0.0.13+ ships the Lato and Tajawal licences (OFL) with the fonts.
