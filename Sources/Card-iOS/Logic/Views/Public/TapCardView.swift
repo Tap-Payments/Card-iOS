@@ -50,6 +50,12 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     internal var currentlyLoadedCardConfigurations:URL?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
+    /// Stops the payer from copying or cutting text out of the card fields (card number, expiry,
+    /// CVV, card holder name). Pasting still works. On by default.
+    /// Set it before `initTapCardSDK`: it applies from the next load of the card form.
+    @objc public var disableCopyAndCut:Bool = true {
+        didSet { installUserScripts() }
+    }
     /// The headers encryption key
     internal var headersEncryptionPublicKey:String {
         if getCardKey().contains("test") {
@@ -100,6 +106,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         // Creates needed configuration for the web view
         let config = WKWebViewConfiguration()
         webView = WKWebView(frame: .zero, configuration: config)
+        installUserScripts()
         // Let us make sure it is of a clear background and opaque, not to interfer with the merchant's app background
         webView?.isOpaque = false
         webView?.backgroundColor = UIColor.clear
