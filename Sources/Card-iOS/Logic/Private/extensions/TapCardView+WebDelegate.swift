@@ -27,12 +27,17 @@ extension TapCardView:WKNavigationDelegate {
         
         guard let url = navigationAction.request.url else { return }
         
-        if url.absoluteString.hasPrefix("tapcardwebsdk") {
-            print("navigationAction", url.absoluteString)
-            action = .cancel
-        }else{
-            print("navigationAction", url.absoluteString)
+        // Events from the card page arrive as tapcardwebsdk:// links. Anything else is a page load:
+        // keep the card view on Tap's own pages and never read events out of other urls.
+        guard url.scheme?.lowercased() == "tapcardwebsdk" else {
+            if navigationAction.targetFrame?.isMainFrame ?? true,
+               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+               !TapCardView.isTapURL(url) {
+                action = .cancel
+            }
+            return
         }
+        action = .cancel
         
         switch url.absoluteString {
         case _ where url.absoluteString.contains("onReady"):

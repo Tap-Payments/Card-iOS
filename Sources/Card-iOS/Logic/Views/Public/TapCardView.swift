@@ -25,7 +25,8 @@ import SwiftEntryKit
     internal var cardExpiry:String = ""
     /// Defines the base url for the Tap card sdk
     internal static var tapCardBaseUrl:String = "https://sdk.beta.tap.company/v2/card/wrapper?configurations="
-    internal static var sandboxKey:String = """
+    /// The headers encryption keys. Constants: they are never taken from the network.
+    internal static let sandboxKey:String = """
 -----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
 h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
@@ -33,7 +34,7 @@ BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
 SZhWp4Mnd6wjVgXAsQIDAQAB
 -----END PUBLIC KEY-----
 """
-    internal static var productionKey:String = """
+    internal static let productionKey:String = """
 -----BEGIN PUBLIC KEY-----
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
 h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
@@ -79,10 +80,14 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Used to open a url inside the Tap card web sdk.
     /// - Parameter url: The url needed to load.
     private func openUrl(url: URL?) {
+        guard let url = url else {
+            delegate?.onError?(data: "{\"error\":\"Failed to build the card url\"}")
+            return
+        }
         // Store it for further usages
         currentlyLoadedCardConfigurations = url
         // instruct the web view to load the needed url
-        var request = URLRequest(url: url!)
+        var request = URLRequest(url: url)
         request.setValue(TapApplicationPlistInfo.shared.bundleIdentifier ?? "", forHTTPHeaderField: "referer")
         DispatchQueue.main.async {
             self.webView?.navigationDelegate = self
@@ -171,7 +176,47 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Will handle passing the scanned data to the web based sdk
     /// - Parameter with scannedCard: The card data needed to be passed to the web card sdk
     internal func handleScanner(with scannedCard:TapCard) {
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(scannedCard.tapCardNumber ?? "")',expiryDate: '\(scannedCard.tapCardExpiryMonth ?? "")/\(scannedCard.tapCardExpiryYear ?? "")',cvv: '\(scannedCard.tapCardCVV ?? "")',cardHolderName: '\(scannedCard.tapCardName ?? "")'})")
+        fillCardInputs(cardNumber: scannedCard.tapCardNumber ?? "",
+                       expiryDate: "\(scannedCard.tapCardExpiryMonth ?? "")/\(scannedCard.tapCardExpiryYear ?? "")",
+                       cvv: scannedCard.tapCardCVV ?? "",
+                       cardHolderName: scannedCard.tapCardName ?? "")
+    }
+    
+    /// Calls a function of the card web page, passing each argument as a JSON literal, never as
+    /// script source, so no value can inject code into the page that holds the card fields.
+    ///
+    /// It uses `evaluateJavaScript`, not `callAsyncJavaScript`: built with Xcode 27, the Swift form
+    /// of `callAsyncJavaScript` links `libswiftWebKit.dylib`, which iOS 18 and older don't have,
+    /// so every app would be killed at launch there.
+    /// - Parameter function: The page function to call, e.g. `window.fillCardInputs`.
+    /// - Parameter arguments: The values to pass: strings, numbers, booleans, arrays or dictionaries.
+    internal func callWebSDK(_ function:String, _ arguments:Any...) {
+        let literals = arguments.compactMap(TapCardView.jsLiteral)
+        // A value that can't be encoded is dropped from the call, never pasted in as text.
+        guard literals.count == arguments.count else { return }
+        let script = "\(function)(\(literals.joined(separator: ",")))"
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+
+    /// A JavaScript literal for a value. JSON is valid JavaScript, and `JSONSerialization` escapes
+    /// quotes, backslashes and control characters. U+2028 and U+2029, which JSON allows in a string
+    /// but older JavaScript engines treat as line breaks, are escaped as well.
+    internal static func jsLiteral(_ value:Any) -> String? {
+        guard JSONSerialization.isValidJSONObject([value]),
+              let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]),
+              let json = String(data: data, encoding: .utf8) else { return nil }
+        return json.replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+                   .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+    }
+    
+    /// Asks the web sdk to fill the card fields
+    internal func fillCardInputs(cardNumber:String, expiryDate:String, cvv:String, cardHolderName:String) {
+        callWebSDK("window.fillCardInputs", ["cardNumber": cardNumber,
+                                             "expiryDate": expiryDate,
+                                             "cvv": cvv,
+                                             "cardHolderName": cardHolderName])
     }
     
     /// Will do needed logic post getting a message from the web sdk that it is ready to be displayd
@@ -190,7 +235,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             cardExpiry = ""
             return
         }
-        webView?.evaluateJavaScript("window.fillCardInputs({cardNumber: '\(cardNumber)',expiryDate: '\(cardExpiry)',cvv: '',cardHolderName: ''})")
+        fillCardInputs(cardNumber: cardNumber, expiryDate: cardExpiry, cvv: "", cardHolderName: "")
         cardNumber = ""
         cardExpiry = ""
     }
@@ -201,7 +246,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     internal func handleRedirection(data:String) {
         // let us make sure we have the data we need to start such a process
         guard let cardRedirection:CardRedirection = try? CardRedirection(data),
-              let _:String = cardRedirection.threeDsUrl,
+              let threeDsUrl:String = cardRedirection.threeDsUrl,
+              ThreeDSView.secureURL(from: threeDsUrl) != nil,
               let _:String = cardRedirection.redirectUrl else {
             // This means, there is such an error from the integration with web sdk
             delegate?.onError?(data: "Failed to start authentication process")
@@ -247,7 +293,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     /// Tells the web sdk the process is finished with the data from backend
     /// - Parameter rediectionUrl: The url with the needed data coming from back end at the end of the currently running process
     internal func passRedirectionDataToSDK(rediectionUrl:String) {
-        webView?.evaluateJavaScript("window.loadAuthentication('\(rediectionUrl)')")
+        callWebSDK("window.loadAuthentication", rediectionUrl)
         //generateTapToken()
     }
     
@@ -333,20 +379,21 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     
     /// Saves the data loaded from the CDN to be used afterwards
     /// - Parameter data: The data loaded from the CDN file
+    /// Only the base url is taken from the file, and only when it is an https url on a Tap domain.
+    /// The file isn't signed, so the encryption keys in it are ignored and the embedded ones are used.
     internal func setLoadedDataFromCDN(data: Data?) {
-        if let data = data {
-            do {
-                if let cdnResponse:[String:String] = try JSONSerialization.jsonObject(with: data, options: []) as? [String: String],
-                   let cdnBaseUrlString:String = cdnResponse["baseURL"], cdnBaseUrlString != "",
-                   let cdnBaseUrl:URL = URL(string: cdnBaseUrlString),
-                   let sandboxEncryptionKey:String = cdnResponse["testEncKey"],
-                   let productionEncryptionKey:String = cdnResponse["prodEncKey"] {
-                    TapCardView.sandboxKey = sandboxEncryptionKey
-                    TapCardView.productionKey = productionEncryptionKey
-                    TapCardView.tapCardBaseUrl = cdnBaseUrlString
-                }
-            } catch {}
-         }
+        guard let data = data,
+              let cdnResponse = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+              let cdnBaseUrlString = cdnResponse["baseURL"] as? String,
+              TapCardView.isTapURL(URL(string: cdnBaseUrlString)) else { return }
+        TapCardView.tapCardBaseUrl = cdnBaseUrlString
+    }
+    
+    /// - Returns: true for an https url whose host is tap.company or one of its subdomains.
+    internal static func isTapURL(_ url:URL?) -> Bool {
+        guard let url = url, url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased() else { return false }
+        return host == "tap.company" || host.hasSuffix(".tap.company")
     }
     
     
@@ -376,7 +423,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     @objc public func generateTapToken() {
         // Let us instruct the card sdk to start the tokenizaion process
         endEditing(true)
-        webView?.evaluateJavaScript("window.generateTapToken()")
+        callWebSDK("window.generateTapToken")
     }
     
     private func update(dictionary dict: inout [String: Any], at keys: [String], with value: Any) {
