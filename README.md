@@ -3,6 +3,19 @@
 
 Integrating iOS Card SDK in your application
 
+- [Introduction](#introduction)
+- [Sample Demo](#sample-demo)
+- [Step 1: Requirements](#step-1-requirements)
+- [Step 2: Get Your Public Keys](#step-2-get-your-public-keys)
+- [Step 3: Installation](#step-3-installation)
+  - [Using more than one Tap SDK](MULTIPLE_TAP_SDKS.md)
+- [Step 4: Integrating Card-iOS](#step-4-integrating-card-ios)
+  - [Copy and cut in the card fields](#copy-and-cut-in-the-card-fields)
+- [Step 5: Tokenize the Card](#step-5-tokenize-the-card)
+- [Full Code Sample](#full-code-sample)
+- [Parameters Reference](#parameters-reference)
+- [Expected Callbacks Responses](#expected-callbacks-responses)
+
 # Introduction[](https://developers.tap.company/docs/card-sdk-ios#introduction)
 
 Before diving into the development process, it's essential to establish the prerequisites and criteria necessary for a successful build. In this step, we'll outline the specific iOS requirements, including the minimum SDK version and other important details you need to consider. Let's ensure your project is set up for success from the very beginning.
@@ -17,10 +30,9 @@ Before diving into the development process, it's essential to establish the prer
 
 | | Version |
 |---|---|
-| Latest release | **1.0.11** with Swift Package Manager. CocoaPods stays on **1.0.10**: CocoaPods trunk became read-only in December 2026. |
+| Latest release | **1.0.11**, with Swift Package Manager or with CocoaPods from Tap's spec repo (see [CocoaPods](#cocoapods)). CocoaPods trunk, which became read-only in December 2026, stops at **1.0.10**. |
 | Minimum iOS | 15.0 |
 | Xcode | 15 or later |
-| Tested with | Xcode 27.1, iOS 27.0 simulator |
 
 -    Objective-C
 -  In order to be able to use card scanner functionality, please make sure you added the correct permission key-value in the project info.plist.
@@ -38,7 +50,7 @@ While you can certainly use the sandbox keys available within our sample app whi
 # Step 3: Installation[](https://developers.tap.company/docs/card-sdk-ios#step-3-installation)
 
 > [!IMPORTANT]
-> If your app also uses Checkout-IOS or TapApplePayKit-iOS, add all of Tap's SDKs the same way: all with Swift Package Manager, or all with CocoaPods. Card-iOS and Checkout-IOS share four libraries (`TapSwiftEntryKit`, `SharedDataModels-iOS`, `TapCardScannerWebWrapper-iOS` and `TapFontKit-iOS`), and all three use `TapCardVlidatorKit-iOS`. With a mix, the app gets those libraries twice.
+> If your app also uses Checkout-IOS or TapApplePayKit-iOS, add all of Tap's SDKs the same way. See [Using more than one Tap SDK](MULTIPLE_TAP_SDKS.md).
 
 ## Swift Package Manager
 1. Open your project's settings.
@@ -550,10 +562,6 @@ func  onInvalidInput(invalid:  Bool)  {
 	}
 }
 ```
-
-> 👍
-> 
-> Also, once you correctly trigger the interface, you should expect to hear back from the SDK in one of two callbacks, onSuccess or onError.
 
 #  Full Code Sample
 
