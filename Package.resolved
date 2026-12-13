@@ -1,15 +1,6 @@
 {
   "pins" : [
     {
-      "identity" : "quicklayout",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/huri000/QuickLayout",
-      "state" : {
-        "revision" : "6be62decbe508d8fc8f9dbafc349d05bab03c38b",
-        "version" : "3.0.1"
-      }
-    },
-    {
       "identity" : "shareddatamodels-ios",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tap-Payments/SharedDataModels-iOS.git",
@@ -21,10 +12,10 @@
     {
       "identity" : "swiftentrykit",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/huri000/SwiftEntryKit.git",
+      "location" : "https://github.com/Tap-Payments/SwiftEntryKit.git",
       "state" : {
-        "revision" : "c2d42574e4fe4e1f9719843f35add7922942a16b",
-        "version" : "1.2.7"
+        "revision" : "c7a958a4c67c17ba71ddddbfd99ff5fe9df51adc",
+        "version" : "2.0.2"
       }
     },
     {
