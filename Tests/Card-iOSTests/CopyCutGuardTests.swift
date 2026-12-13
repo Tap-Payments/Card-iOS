@@ -60,15 +60,25 @@ final class CopyCutGuardTests: XCTestCase {
     /// the way Copy, Cut and Paste in the selection menu do, and tells for each whether it was cancelled.
     private func cancelled(_ type: String, in view: TapCardView) async throws -> [Bool] {
         let webView = try XCTUnwrap(view.webView)
-        let result = try await webView.callAsyncJavaScript("""
-            function fire(doc) {
-              const event = new ClipboardEvent(type, { bubbles: true, cancelable: true });
-              doc.getElementById('field').dispatchEvent(event);
-              return event.defaultPrevented;
+        // The Objective-C evaluateJavaScript, so the tests run on iOS 18 too: the Swift
+        // callAsyncJavaScript links libswiftWebKit.dylib, which iOS 18 doesn't have.
+        let typeLiteral = try XCTUnwrap(TapCardView.jsLiteral(type))
+        let script = """
+            (function (type) {
+              function fire(doc) {
+                const event = new ClipboardEvent(type, { bubbles: true, cancelable: true });
+                doc.getElementById('field').dispatchEvent(event);
+                return event.defaultPrevented;
+              }
+              return JSON.stringify([fire(document), fire(document.getElementById('child').contentDocument)]);
+            })(\(typeLiteral))
+            """
+        let json: String = try await withCheckedThrowingContinuation { continuation in
+            webView.evaluateJavaScript(script) { value, error in
+                if let error = error { continuation.resume(throwing: error) } else { continuation.resume(returning: value as? String ?? "") }
             }
-            return [fire(document), fire(document.getElementById('child').contentDocument)];
-            """, arguments: ["type": type], in: nil, contentWorld: .page)
-        return try XCTUnwrap(result as? [Bool])
+        }
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [Bool])
     }
 }
 
