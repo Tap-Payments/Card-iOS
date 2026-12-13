@@ -17,7 +17,7 @@ Before diving into the development process, it's essential to establish the prer
 
 | | Version |
 |---|---|
-| Latest release | **1.0.11** with Swift Package Manager. CocoaPods stays on **1.0.10**: CocoaPods trunk became read-only in December 2026. |
+| Latest release | **1.0.11**, with Swift Package Manager or with CocoaPods from Tap's spec repo (see [CocoaPods](#cocoapods)). CocoaPods trunk, which became read-only in December 2026, stops at **1.0.10**. |
 | Minimum iOS | 15.0 |
 | Xcode | 15 or later |
 | Tested with | Xcode 27.1, iOS 27.0 simulator |
