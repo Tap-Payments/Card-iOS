@@ -313,6 +313,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             // reload the card data
             self.openUrl(url: self.currentlyLoadedCardConfigurations)
             // inform the merchant
+            self.delegate?.onCanceled?()
             self.delegate?.onError?(data: "Payer canceled three ds process")
             // dismiss the threeds page
             SwiftEntryKit.dismiss()
