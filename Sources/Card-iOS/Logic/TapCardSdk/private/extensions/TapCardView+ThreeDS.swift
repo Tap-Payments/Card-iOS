@@ -18,7 +18,7 @@ extension TapCardView {
     /// its back button: the card form is loaded again, and the merchant gets `onCanceled`, then the
     /// `onError` merchants already read to spot a cancel
     internal func handleCardAuthenticationCanceled() {
-        NSLog("TapCard: the payer canceled the 3ds")
+        tapLog("TapCard: the payer canceled the 3ds")
         openUrl(url: currentlyLoadedCardConfigurations)
         delegate?.onCanceled?()
         delegate?.onError?(data: "Payer canceled three ds process")
@@ -44,12 +44,12 @@ extension TapCardView {
         // One authentication, one browser. The card form can announce the same challenge more than
         // once, and a second session would put a second safari over the first
         guard threeDSPasskeySession == nil else {
-            NSLog("TapCard: a passkey is already running, ignoring this one")
-            NSLog("TapCard: it was for \(cardRedirection.threeDsUrl ?? "nil")")
+            tapLog("TapCard: a passkey is already running, ignoring this one")
+            tapLog("TapCard: it was for \(cardRedirection.threeDsUrl ?? "nil")")
             return
         }
 
-        NSLog("TapCard: running the passkey in ASWebAuthenticationSession")
+        tapLog("TapCard: running the passkey in ASWebAuthenticationSession")
         let passkeySession:ThreeDSPasskeySession = .init()
         passkeySession.delegate = self
         threeDSPasskeySession = passkeySession
@@ -72,7 +72,7 @@ extension TapCardView: ThreeDSPasskeySessionDelegate {
 
     /// The browser came back, hand the url over to the card form
     func threeDSPasskeySession(_ session: ThreeDSPasskeySession, didSucceedWith redirectionUrl: String) {
-        NSLog("TapCard: the passkey came back on \(redirectionUrl)")
+        tapLog("TapCard: the passkey came back on \(redirectionUrl)")
         threeDSPasskeySession = nil
         passRedirectionDataToSDK(rediectionUrl: redirectionUrl)
     }
@@ -85,7 +85,7 @@ extension TapCardView: ThreeDSPasskeySessionDelegate {
 
     /// The process could not be completed, treat it the same as a failed start
     func threeDSPasskeySession(_ session: ThreeDSPasskeySession, didFailWith error: Error) {
-        NSLog("TapCard: the passkey failed, \(error.localizedDescription)")
+        tapLog("TapCard: the passkey failed, \(error.localizedDescription)")
         threeDSPasskeySession = nil
         delegate?.onError?(data: "Failed to start authentication process")
     }

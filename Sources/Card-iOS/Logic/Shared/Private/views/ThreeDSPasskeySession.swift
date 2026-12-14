@@ -54,7 +54,7 @@ final class ThreeDSPasskeySession: NSObject {
 
         guard let threeDsUrlString: String = threeDsUrl,
               let url: URL = URL(string: threeDsUrlString) else {
-            NSLog("ThreeDSPasskeySession: could not parse the three ds url \(threeDsUrl ?? "nil")")
+            tapLog("ThreeDSPasskeySession: could not parse the three ds url \(threeDsUrl ?? "nil")")
             report(.failure(ThreeDSSessionError.invalidThreeDSUrl))
             return
         }
@@ -65,10 +65,10 @@ final class ThreeDSPasskeySession: NSObject {
         self.authenticationIdentifier = url.pathComponents.last
         self.keyword = keyword ?? ThreeDSPasskeySession.keyword(from: self.authenticationIdentifier)
 
-        NSLog("ThreeDSPasskeySession: starting")
-        NSLog("ThreeDSPasskeySession: three ds url \(url.absoluteString)")
-        NSLog("ThreeDSPasskeySession: waiting for \(callbackScheme)://")
-        NSLog("ThreeDSPasskeySession: that scheme is claimed by the session itself, the app declares nothing")
+        tapLog("ThreeDSPasskeySession: starting")
+        tapLog("ThreeDSPasskeySession: three ds url \(url.absoluteString)")
+        tapLog("ThreeDSPasskeySession: waiting for \(callbackScheme)://")
+        tapLog("ThreeDSPasskeySession: that scheme is claimed by the session itself, the app declares nothing")
 
         let created: ASWebAuthenticationSession = .init(url: url,
                                                        callbackURLScheme: callbackScheme) { [weak self] callbackUrl, error in
@@ -77,13 +77,13 @@ final class ThreeDSPasskeySession: NSObject {
             self.session = nil
 
             if let callbackUrl: URL = callbackUrl {
-                NSLog("ThreeDSPasskeySession: the browser came back on \(callbackUrl.absoluteString)")
+                tapLog("ThreeDSPasskeySession: the browser came back on \(callbackUrl.absoluteString)")
                 self.report(.success(callbackUrl))
             } else if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
-                NSLog("ThreeDSPasskeySession: the payer closed the browser")
+                tapLog("ThreeDSPasskeySession: the payer closed the browser")
                 self.report(.failure(ThreeDSSessionError.canceledByUser))
             } else {
-                NSLog("ThreeDSPasskeySession: the browser failed, \(error?.localizedDescription ?? "no reason given")")
+                tapLog("ThreeDSPasskeySession: the browser failed, \(error?.localizedDescription ?? "no reason given")")
                 self.report(.failure(error ?? ThreeDSSessionError.failedToStart))
             }
         }
@@ -96,7 +96,7 @@ final class ThreeDSPasskeySession: NSObject {
         session = created
 
         guard created.start() else {
-            NSLog("ThreeDSPasskeySession: the browser refused to start")
+            tapLog("ThreeDSPasskeySession: the browser refused to start")
             session = nil
             report(.failure(ThreeDSSessionError.failedToStart))
             return
@@ -110,7 +110,7 @@ final class ThreeDSPasskeySession: NSObject {
     @discardableResult
     func handleCallback(url: URL) -> Bool {
         guard !hasReported else { return false }
-        NSLog("ThreeDSPasskeySession: a callback arrived outside the browser, \(url.absoluteString)")
+        tapLog("ThreeDSPasskeySession: a callback arrived outside the browser, \(url.absoluteString)")
         session?.cancel()
         session = nil
         report(.success(url))
@@ -119,7 +119,7 @@ final class ThreeDSPasskeySession: NSObject {
 
     /// Closes the browser without telling the delegate
     func cancel() {
-        NSLog("ThreeDSPasskeySession: closed from the sdk side, the delegate is not told")
+        tapLog("ThreeDSPasskeySession: closed from the sdk side, the delegate is not told")
         hasReported = true
         session?.cancel()
         session = nil
@@ -154,24 +154,24 @@ final class ThreeDSPasskeySession: NSObject {
             // The card form sends its data base64 encoded elsewhere, so try that first
             let unwrapped: String = ThreeDSPasskeySession.base64Decoded(data) ?? data
             if unwrapped != data {
-                NSLog("ThreeDSPasskeySession: data decoded to \(unwrapped)")
+                tapLog("ThreeDSPasskeySession: data decoded to \(unwrapped)")
             }
             if let url: URL = URL(string: unwrapped), let scheme = url.scheme?.lowercased(),
                scheme == "http" || scheme == "https" {
-                NSLog("ThreeDSPasskeySession: data names the url to finish on")
+                tapLog("ThreeDSPasskeySession: data names the url to finish on")
                 return unwrapped
             }
-            NSLog("ThreeDSPasskeySession: data is not a url, falling back to the return url we can build")
+            tapLog("ThreeDSPasskeySession: data is not a url, falling back to the return url we can build")
         } else {
-            NSLog("ThreeDSPasskeySession: the callback carries no data")
+            tapLog("ThreeDSPasskeySession: the callback carries no data")
         }
 
         if let assumed: URL = assumedReturnUrl() {
-            NSLog("ThreeDSPasskeySession: rebuilt \(assumed.absoluteString) out of the keyword and the identifier")
+            tapLog("ThreeDSPasskeySession: rebuilt \(assumed.absoluteString) out of the keyword and the identifier")
             return assumed.absoluteString
         }
 
-        NSLog("ThreeDSPasskeySession: nothing to build a return url out of, handing the callback over as it is")
+        tapLog("ThreeDSPasskeySession: nothing to build a return url out of, handing the callback over as it is")
         return callbackUrl.absoluteString
     }
 
@@ -204,14 +204,14 @@ final class ThreeDSPasskeySession: NSObject {
 
     /// Prints the callback taken apart, so what the return page sent back is readable
     internal static func printCallback(_ url: URL) {
-        NSLog("ThreeDSPasskeySession: callback \(url.absoluteString)")
-        NSLog("ThreeDSPasskeySession: callback names \(url.host ?? "nothing")")
+        tapLog("ThreeDSPasskeySession: callback \(url.absoluteString)")
+        tapLog("ThreeDSPasskeySession: callback names \(url.host ?? "nothing")")
         let queryItems: [URLQueryItem] = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if queryItems.isEmpty {
-            NSLog("ThreeDSPasskeySession: the callback carries no query")
+            tapLog("ThreeDSPasskeySession: the callback carries no query")
         } else {
             for item in queryItems {
-                NSLog("ThreeDSPasskeySession:     \(item.name) = \(item.value ?? "")")
+                tapLog("ThreeDSPasskeySession:     \(item.name) = \(item.value ?? "")")
             }
         }
     }
@@ -219,7 +219,7 @@ final class ThreeDSPasskeySession: NSObject {
     /// Fans the outcome out to the delegate, always on the main thread and only once
     private func report(_ result: Result<URL, Error>) {
         guard !hasReported else {
-            NSLog("ThreeDSPasskeySession: an outcome was already reported, ignoring this one")
+            tapLog("ThreeDSPasskeySession: an outcome was already reported, ignoring this one")
             return
         }
         hasReported = true
@@ -230,7 +230,7 @@ final class ThreeDSPasskeySession: NSObject {
             case .success(let callbackUrl):
                 self.delegate?.threeDSPasskeySession(self, didReachCallback: callbackUrl)
                 let redirectionUrl: String = self.redirectionUrl(from: callbackUrl)
-                NSLog("ThreeDSPasskeySession: handing the card form \(redirectionUrl)")
+                tapLog("ThreeDSPasskeySession: handing the card form \(redirectionUrl)")
                 self.delegate?.threeDSPasskeySession(self, didSucceedWith: redirectionUrl)
             case .failure(let error):
                 if case ThreeDSSessionError.canceledByUser = error {
@@ -240,7 +240,7 @@ final class ThreeDSPasskeySession: NSObject {
                 }
             }
             if self.delegate == nil {
-                NSLog("ThreeDSPasskeySession: nobody is listening, the delegate is nil")
+                tapLog("ThreeDSPasskeySession: nobody is listening, the delegate is nil")
             }
         }
 
@@ -257,10 +257,10 @@ extension ThreeDSPasskeySession: ASWebAuthenticationPresentationContextProviding
         // The card had no window of its own, ex it was asked for a passkey while off screen. A
         // fresh anchor here is a window that was never on screen and nothing would appear
         if let keyWindow: UIWindow = ThreeDSPasskeySession.foregroundKeyWindow() {
-            NSLog("ThreeDSPasskeySession: the card had no window, presenting from the app's key window")
+            tapLog("ThreeDSPasskeySession: the card had no window, presenting from the app's key window")
             return keyWindow
         }
-        NSLog("ThreeDSPasskeySession: no window anywhere, the browser can not present")
+        tapLog("ThreeDSPasskeySession: no window anywhere, the browser can not present")
         return ASPresentationAnchor()
     }
 
