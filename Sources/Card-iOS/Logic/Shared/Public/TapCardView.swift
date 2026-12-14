@@ -342,18 +342,33 @@ import SwiftEntryKit
                 withJSONObject: error,
                 options: []), encoding: .utf8) ?? "In order to be able to use the scanner, you need to reconfigure the card and pass presentScannerIn")
             return }
+        // One scanner at a time. A second tap while one is opening or open is ignored
+        guard cardScanner == nil else {
+            tapLog("TapCard: a scanner is already open, ignoring this one")
+            return
+        }
         let scannerController:TapScannerViewController = .init()
         scannerController.delegate = self
+        // Remembered so `teardown()` can close it. Weak: once the scanner is closed and released,
+        // this goes back to nil on its own
+        cardScanner = scannerController
         //scannerController.modalPresentationStyle = .overCurrentContext
         // Second grant the authorization to use the camera
         AVCaptureDevice.requestAccess(for: AVMediaType.video) { response in
             if response {
                 //access granted
                 DispatchQueue.main.async {
+                    // The card was set up again while the payer answered the camera prompt,
+                    // so this scanner belongs to a payment that is over
+                    guard self.cardScanner === scannerController else { return }
                     presentScannerIn.present(scannerController, animated: true)
                     //SwiftEntryKit.display(entry: scannerController, using: ThreeDSView().swiftEntryAttributes())
                 }
             }else {
+                // No scanner will open, so a later tap can try again
+                DispatchQueue.main.async {
+                    if self.cardScanner === scannerController { self.cardScanner = nil }
+                }
                 self.delegate?.onError?(data: "{\"error\":\"The user didn't approve accessing the camera.\"}")
             }
         }
