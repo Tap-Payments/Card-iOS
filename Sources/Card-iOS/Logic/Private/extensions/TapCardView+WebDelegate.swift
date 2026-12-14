@@ -17,19 +17,14 @@ extension TapCardView:UIScrollViewDelegate {
 }
 
 extension TapCardView:WKNavigationDelegate {
-
-    /// The schemes the web sdk fires its events on. The page the config api answers with is the button
-    /// page, which fires on `tapButtonSDK://`, and the card form inside it on `tapCardWebSDK://`.
-    /// Lowercased, a url parser is allowed to case fold the scheme
-    internal static let webSdkCallbackSchemes:[String] = ["tapbuttonsdk://", "tapcardwebsdk://"]
-
+    
     public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         var action: WKNavigationActionPolicy?
-
+        
         defer {
             decisionHandler(action ?? .allow)
         }
-
+        
         guard let url = navigationAction.request.url else { return }
         
         // Events from the card page arrive as tapcardwebsdk:// links. Anything else is a page load:

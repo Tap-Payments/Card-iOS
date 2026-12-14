@@ -53,6 +53,19 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
+    /// The card scanner currently on screen, nil when there is none
+    internal weak var cardScanner:TapScannerViewController?
+    /// The 3ds page currently loading or on screen, nil when there is none
+    internal var threeDsView:ThreeDSView?
+    /// The passkey authentication running in the system browser, nil when there is none
+    internal var threeDSPasskeySession:ThreeDSPasskeySession?
+    /// The last 3ds the card form asked for, so a passkey callback still knows its return url
+    internal var lastCardRedirection:CardRedirection?
+    /// Whether the passkey browser runs as a private session. Drops the "wants to use .. to sign in"
+    /// alert at the cost of safari's shared cookies
+    internal static var threeDSPrefersEphemeralSession:Bool = true
+    /// The return url a passkey authentication falls back to when the card form named none
+    internal static var threeDSCallback:ThreeDSCallback = .https(host: "sdk.dev.tap.company", path: "/")
     /// Stops the payer from copying or cutting text out of the card fields (card number, expiry,
     /// CVV, card holder name). Pasting still works. On by default.
     /// Set it before `initTapCardSDK`: it applies from the next load of the card form.
@@ -181,6 +194,33 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     }
     
     
+    /// Takes down everything a running payment put on screen and forgets what it left behind,
+    /// without touching the card form itself .. a 3ds page, the card scanner, a passkey running in
+    /// safari, and the redirection details a later challenge would read the return url out of
+    internal func teardown() {
+        let work:() -> Void = { [weak self] in
+            guard let self = self else { return }
+
+            if self.threeDsView != nil {
+                self.threeDsView = nil
+                TapBrowserChrome.dismiss(name: TapBrowserChrome.threeDSEntryName)
+            }
+
+            if let scanner:TapScannerViewController = self.cardScanner {
+                self.cardScanner = nil
+                scanner.presentingViewController?.dismiss(animated: false)
+            }
+
+            // Closes the browser without telling the delegate, the payment it belonged to is over
+            self.threeDSPasskeySession?.cancel()
+            self.threeDSPasskeySession = nil
+
+            self.lastCardRedirection = nil
+        }
+
+        if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+    }
+
     /// Will handle passing the scanned data to the web based sdk
     /// - Parameter with scannedCard: The card data needed to be passed to the web card sdk
     internal func handleScanner(with scannedCard:TapCard) {

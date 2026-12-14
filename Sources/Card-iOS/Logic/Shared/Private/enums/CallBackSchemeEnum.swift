@@ -32,8 +32,6 @@ internal enum CallBackSchemeEnum:String {
     /// The card form resized itself and wants the native view to follow
     case onHeightChange
 
-    /// The scheme the page the config api answers with fires its events on
-    internal static let webSdkScheme:String = "tapButtonSDK://"
-    /// The scheme the card form inside that page fires its own events on
+    /// The scheme the card form fires its events on
     internal static let cardWebSdkScheme:String = "tapCardWebSDK://"
 }
