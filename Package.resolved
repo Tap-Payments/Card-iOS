@@ -23,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tap-Payments/TapCardScannerWebWrapper-iOS.git",
       "state" : {
-        "revision" : "389436b81d1de6aafe43fc61ae4e1f8a8b4accec",
-        "version" : "0.0.6"
+        "revision" : "9242e3848df0c8b7bec03db3bdfbf1fc7aa6c363",
+        "version" : "0.0.11"
       }
     },
     {
@@ -41,8 +41,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tap-Payments/TapFontKit-iOS.git",
       "state" : {
-        "revision" : "279ac52e3f05d04eaa14eecc548f5de9124cdf89",
-        "version" : "0.0.10"
+        "revision" : "5eb5029a99285a446b15a8c9650525579f46cdee",
+        "version" : "0.0.13"
       }
     }
   ],
