@@ -256,29 +256,3 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         return modelCode
     }
 }
-
-internal extension Encodable {
-    var dictionary: [String: Any]? {
-        guard let data = try? JSONEncoder().encode(self) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data, options: .allowFragments)).flatMap { $0 as? [String: Any] }
-    }
-}
-
-
-
-
-internal extension NSObject {
-    var requestedValues: [String: Any]? {
-        get { return value(forKeyPath: "requestedValues") as? [String: Any] }
-        set { setValue(newValue, forKeyPath: "requestedValues") }
-    }
-    func value(forKey key: String, withFilterType filterType: String) -> NSObject? {
-        return (value(forKeyPath: key) as? [NSObject])?.first { $0.value(forKeyPath: "filterType") as? String == filterType }
-    }
-}
-
-internal extension UIView {
-    func subview(of classType: AnyClass?) -> UIView? {
-        return subviews.first { type(of: $0) == classType }
-    }
-}

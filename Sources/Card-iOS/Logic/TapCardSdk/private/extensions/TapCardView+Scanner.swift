@@ -10,11 +10,6 @@ import UIKit
 import AVFoundation
 import SharedDataModels_iOS
 
-/// Runs the card scanner the card form asks for
-extension TapCardView {
-
-}
-
 /// Receives what the scanner read
 extension TapCardView: TapScannerViewControllerDelegate {
 

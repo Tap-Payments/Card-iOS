@@ -23,8 +23,6 @@ import SwiftEntryKit
     internal var cardNumber:String = ""
     /// Holds a reference to the prefilling card expiry if  any
     internal var cardExpiry:String = ""
-    /// Defines the scanner object to be called whenever needed
-    internal var fullScanner:TapFullScreenScannerViewController?
     /// Defines the UIViewController passed from the parent app to present the scanner controller within
     internal var presentScannerIn:UIViewController? = nil
     /// keeps a hold of the loaded card form url, the one the config api answered with
