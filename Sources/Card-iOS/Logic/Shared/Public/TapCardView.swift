@@ -23,25 +23,6 @@ import SwiftEntryKit
     internal var cardNumber:String = ""
     /// Holds a reference to the prefilling card expiry if  any
     internal var cardExpiry:String = ""
-    /// Defines the base url for the Tap card sdk
-    internal static var tapCardBaseUrl:String = "https://sdk.beta.tap.company/v2/card/wrapper?configurations="
-    /// The headers encryption keys. Constants: they are never taken from the network.
-    internal static let sandboxKey:String = """
------BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
-h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
-BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
-SZhWp4Mnd6wjVgXAsQIDAQAB
------END PUBLIC KEY-----
-"""
-    internal static let productionKey:String = """
------BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
-h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
-BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
-SZhWp4Mnd6wjVgXAsQIDAQAB
------END PUBLIC KEY-----
-"""
     /// Defines the scanner object to be called whenever needed
     internal var fullScanner:TapFullScreenScannerViewController?
     /// Defines the UIViewController passed from the parent app to present the scanner controller within
@@ -420,24 +401,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         // Kept before anything is generated, the headers are encrypted with a key picked by the public key in here
         currentlyLoadedConfigDict = updatedConfigurations
 
-        // Then we need to load base url and encryption keys from cdn
-        // We will first need to try to load the latest base url from the CDN to make sure our backend doesn't want us to look somewhere else
-        UrlBasedUtils.loadCDNConfiguration {
-            // we need to ask the config api for the card form
-            self.postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
-        }
-    }
-    
-    /// Saves the data loaded from the CDN to be used afterwards
-    /// - Parameter data: The data loaded from the CDN file
-    /// Only the base url is taken from the file, and only when it is an https url on a Tap domain.
-    /// The file isn't signed, so the encryption keys in it are ignored and the embedded ones are used.
-    internal func setLoadedDataFromCDN(data: Data?) {
-        guard let data = data,
-              let cdnResponse = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-              let cdnBaseUrlString = cdnResponse["baseURL"] as? String,
-              TapCardView.isTapURL(URL(string: cdnBaseUrlString)) else { return }
-        TapCardView.tapCardBaseUrl = cdnBaseUrlString
+        // Then we ask the config api for the card form
+        loadCardForm(configDict: updatedConfigurations)
     }
     
     /// - Returns: true for an https url whose host is tap.company or one of its subdomains.
@@ -448,11 +413,10 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     }
 
 
-    /// Asks the config api for the card form, once the encryption keys from the cdn are in, and loads it
+    /// Asks the config api for the card form, and loads it
     /// - Parameter configDict: The card configurations, ready to be sent
-    /// - Parameter delegate: The card delegate
-    internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
-        // Generated now and not earlier, so they are encrypted with the keys the cdn just gave us
+    internal func loadCardForm(configDict: [String : Any]) {
+        // Encrypted with the keys embedded in the sdk, never with keys taken from the network
         let headers:[String:String] = UrlBasedUtils.generateApplicationHeader(headersEncryptionPublicKey: headersEncryptionPublicKey)
         NSLog("TapCard: asking the config api for the card form")
         UrlBasedUtils.requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
