@@ -14,7 +14,9 @@ Pod::Spec.new do |s|
   }  
   s.dependency 'TapSwiftEntryKit'
   s.dependency 'SharedDataModels-iOS'
-  s.dependency 'TapCardScannerWebWrapper-iOS'
+  # The card scanner. CardlensKit is not on CocoaPods trunk, which is read-only: like Card-iOS,
+  # it comes from Tap's spec repo (Tap-Payments/PodSpecs), so its podspec must be there first.
+  s.dependency 'CardlensKit', '0.4.0'
   # 0.0.13+ ships the Lato and Tajawal licences (OFL) with the fonts.
   s.dependency 'TapFontKit-iOS', '>= 0.0.13', '< 1.0'
   

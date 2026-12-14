@@ -11,12 +11,12 @@
       }
     },
     {
-      "identity" : "quicklayout",
+      "identity" : "react-native-cardlens",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/huri000/QuickLayout",
+      "location" : "https://github.com/aselsherif/react-native-cardlens.git",
       "state" : {
-        "revision" : "6be62decbe508d8fc8f9dbafc349d05bab03c38b",
-        "version" : "3.0.1"
+        "revision" : "0731b19dc8ec6dea08bb22366e3253b83f03a870",
+        "version" : "0.4.0"
       }
     },
     {
@@ -31,28 +31,10 @@
     {
       "identity" : "swiftentrykit",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/huri000/SwiftEntryKit.git",
+      "location" : "https://github.com/Tap-Payments/SwiftEntryKit.git",
       "state" : {
-        "revision" : "c2d42574e4fe4e1f9719843f35add7922942a16b",
-        "version" : "1.2.7"
-      }
-    },
-    {
-      "identity" : "tapcardscannerwebwrapper-ios",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Tap-Payments/TapCardScannerWebWrapper-iOS.git",
-      "state" : {
-        "revision" : "389436b81d1de6aafe43fc61ae4e1f8a8b4accec",
-        "version" : "0.0.6"
-      }
-    },
-    {
-      "identity" : "tapcardvlidatorkit-ios",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Tap-Payments/TapCardVlidatorKit-iOS.git",
-      "state" : {
-        "revision" : "61e2949915e2a210d89a57f450cba54d7aac551f",
-        "version" : "1.0.24"
+        "revision" : "c7a958a4c67c17ba71ddddbfd99ff5fe9df51adc",
+        "version" : "2.0.2"
       }
     },
     {
@@ -60,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tap-Payments/TapFontKit-iOS.git",
       "state" : {
-        "revision" : "279ac52e3f05d04eaa14eecc548f5de9124cdf89",
-        "version" : "0.0.10"
+        "revision" : "5eb5029a99285a446b15a8c9650525579f46cdee",
+        "version" : "0.0.13"
       }
     },
     {

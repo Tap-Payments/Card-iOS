@@ -9,7 +9,6 @@ import UIKit
 import WebKit
 import SharedDataModels_iOS
 import Foundation
-import TapCardScannerWebWrapper_iOS
 import AVFoundation
 import SwiftEntryKit
 

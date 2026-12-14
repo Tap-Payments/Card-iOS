@@ -1,6 +1,15 @@
 {
   "pins" : [
     {
+      "identity" : "react-native-cardlens",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/aselsherif/react-native-cardlens.git",
+      "state" : {
+        "revision" : "0731b19dc8ec6dea08bb22366e3253b83f03a870",
+        "version" : "0.4.0"
+      }
+    },
+    {
       "identity" : "shareddatamodels-ios",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tap-Payments/SharedDataModels-iOS.git",
@@ -16,24 +25,6 @@
       "state" : {
         "revision" : "c7a958a4c67c17ba71ddddbfd99ff5fe9df51adc",
         "version" : "2.0.2"
-      }
-    },
-    {
-      "identity" : "tapcardscannerwebwrapper-ios",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Tap-Payments/TapCardScannerWebWrapper-iOS.git",
-      "state" : {
-        "revision" : "9242e3848df0c8b7bec03db3bdfbf1fc7aa6c363",
-        "version" : "0.0.11"
-      }
-    },
-    {
-      "identity" : "tapcardvlidatorkit-ios",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Tap-Payments/TapCardVlidatorKit-iOS.git",
-      "state" : {
-        "revision" : "61e2949915e2a210d89a57f450cba54d7aac551f",
-        "version" : "1.0.24"
       }
     },
     {
