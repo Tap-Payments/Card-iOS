@@ -117,8 +117,6 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     private func setupWebView() {
         // Creates needed configuration for the web view
         let config = WKWebViewConfiguration()
-        // The card form is not something to pinch out of shape or double tap into
-        config.tap_disableZoom()
         webView = WKWebView(frame: .zero, configuration: config)
         installUserScripts()
         // Let us make sure it is of a clear background and opaque, not to interfer with the merchant's app background
