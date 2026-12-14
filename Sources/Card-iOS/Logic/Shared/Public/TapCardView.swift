@@ -97,7 +97,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     
     /// Used to open a url inside the Tap card web sdk.
     /// - Parameter url: The url needed to load.
-    private func openUrl(url: URL?) {
+    internal func openUrl(url: URL?) {
         guard let url = url else {
             delegate?.onError?(data: "{\"error\":\"Failed to build the card url\"}")
             return
@@ -302,6 +302,13 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             return
         }
         
+        // A passkey challenge can not run inside a web view, it goes to safari instead
+        lastCardRedirection = cardRedirection
+        if TapCardView.requiresSystemBrowser(threeDsUrl: threeDsUrl, key: cardRedirection.keyword) {
+            startFidoAuthentication(with: cardRedirection)
+            return
+        }
+
         // This means we are ok to start the authentication process
         let threeDsView:ThreeDSView = .init(frame: .zero)
         // Set to web view the needed urls

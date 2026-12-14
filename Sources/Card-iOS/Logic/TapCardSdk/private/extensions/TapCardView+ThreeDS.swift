@@ -14,27 +14,14 @@ import SharedDataModels_iOS
 /// Runs the authentications the card form asks for
 extension TapCardView {
 
-    /// The payer backed out of the 3ds page. The merchant gets `onCanceled`, and the `onError` with the
-    /// same text as before, as merchants already read that one to spot a cancel. The card form is asked
-    /// to drop the pending authentication instead of being reloaded, so what the payer typed stays
+    /// The payer closed safari before finishing a passkey. Answered the way main's 3ds page answers
+    /// its back button: the card form is loaded again, and the merchant gets `onCanceled`, then the
+    /// `onError` merchants already read to spot a cancel
     internal func handleCardAuthenticationCanceled() {
         NSLog("TapCard: the payer canceled the 3ds")
+        openUrl(url: currentlyLoadedCardConfigurations)
         delegate?.onCanceled?()
         delegate?.onError?(data: "Payer canceled three ds process")
-        let javaScript:String = """
-        (function() {
-            if (window && typeof window.cancelAuthentication === 'function') {
-                window.cancelAuthentication();
-                return 'window';
-            }
-            if (typeof window.cancel === 'function') {
-                window.cancel();
-                return 'cancel';
-            }
-            return 'none';
-        })()
-        """
-        webView?.evaluateJavaScript(javaScript)
     }
 
     //MARK: - Passkey
