@@ -1,6 +1,6 @@
 //
 //  ThreeDSViewController.swift
-//  TapCardCheckOutKit
+//  Card-iOS
 //
 //  Created by Osama Rabie on 12/09/2023.
 //
@@ -10,19 +10,21 @@ import WebKit
 import SwiftEntryKit
 import SharedDataModels_iOS
 
+/// The 3ds page, shown as a `SwiftEntryKit` entry over the card's own screen through
+/// `TapBrowserChrome` rather than presented as a separate view controller
 class ThreeDSView: UIView {
 
     /// The web view used to render the 3ds page
     var webView: WKWebView?
     /// The details containitng both threeds and redirect urls
     var cardRedirectionData:CardRedirection = .init()
-    /// The timer used to check if no redirection is being called for the last 3 seconds
+    /// The timer used to check if no redirection is being called for a while
     var timer: Timer?
-    /// The delay that we should wait for to decide if it is idle in  seonds
-    var delayTime:CGFloat = 3.000
+    /// The delay that we should wait for to decide if it is idle in seonds
+    var delayTime:CGFloat = 1.000
     /// A custom action block to execute when nothing else being loaded for a while
     var idleForWhile:()->() = {}
-    /// A custom action block to execute when nothing else being loaded for a while
+    /// A custom action block to execute when the 3ds page reached the url the card form waits for
     var redirectionReached:(String)->() = { _ in }
     /// A custom action block to execute when the user cancels the authentication
     var threeDSCanceled:()->() = {}
@@ -34,31 +36,30 @@ class ThreeDSView: UIView {
             self.poweredByTapView.selectedLocale = selectedLocale
         }
     }
-    
+
     //MARK: - Init methods
     override init(frame: CGRect) {
         super.init(frame: frame)
         commonInit()
     }
-    
+
     required init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
         commonInit()
     }
-    
+
     //MARK: - Private methods
     /// Used as a consolidated method to do all the needed steps upon creating the view
     private func commonInit() {
         themeController()
         themeWebView()
-        webViewConstraints()
-        poweredByTapViewConstraints()
+        TapBrowserChrome.install(webView: webView!, bar: poweredByTapView, in: self)
         poweredByTapView.backButtonClicked = {
             self.threeDSCanceled()
         }
     }
-    
-    
+
+
     /// Starts loading the urls
     func startLoading() {
         guard let url = ThreeDSView.secureURL(from: cardRedirectionData.threeDsUrl) else { return }
@@ -78,64 +79,35 @@ class ThreeDSView: UIView {
 extension ThreeDSView {
     /// Applies theme on controller level
     func themeController() {
-        backgroundColor = .clear
+        TapBrowserChrome.applyBackground(to: self)
     }
-    
+
     /// Applies theme on web view level
     func themeWebView() {
-        webView = .init(frame: .zero)
-        webView?.isOpaque = false
-        webView?.backgroundColor = UIColor.white
-        webView?.scrollView.backgroundColor = UIColor.clear
-        webView?.scrollView.bounces = false
+        let configuration = WKWebViewConfiguration()
+        configuration.tap_disableZoom()
+
+        webView = .init(frame: .zero, configuration: configuration)
+        webView?.tap_allowInspectionInDebugBuilds()
+        TapBrowserChrome.style(webView!)
+        webView?.scrollView.delegate = self
         webView?.navigationDelegate = self
-        webView?.layer.cornerRadius = 0
-        webView?.clipsToBounds = true
     }
-    /// Applies constrains to correctly size and position the web view
-    func webViewConstraints() {
-        addSubview(webView!)
-        webView?.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            webView!.topAnchor.constraint(equalTo: topAnchor, constant: 56),
-            webView!.bottomAnchor.constraint(equalTo: bottomAnchor),
-            webView!.leadingAnchor.constraint(equalTo: leadingAnchor),
-            webView!.trailingAnchor.constraint(equalTo: trailingAnchor)
-        ])
-        
-        DispatchQueue.main.async {
-            self.webView?.setNeedsLayout()
-            self.webView?.updateConstraints()
-            self.setNeedsLayout()
-        }
-    }
-    
-    
-    /// Applies constrains to correctly size and position the web view
-    func poweredByTapViewConstraints() {
-        addSubview(poweredByTapView)
-        sendSubviewToBack(poweredByTapView)
-        poweredByTapView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            poweredByTapView.heightAnchor.constraint(equalToConstant: 56),
-            poweredByTapView.bottomAnchor.constraint(equalTo: webView!.topAnchor, constant: 12),
-            poweredByTapView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            poweredByTapView.trailingAnchor.constraint(equalTo: trailingAnchor)
-        ])
-        
-        DispatchQueue.main.async {
-            self.poweredByTapView.setNeedsLayout()
-            self.poweredByTapView.updateConstraints()
-            self.setNeedsLayout()
-        }
+}
+
+// MARK: - ScrollView delegate
+extension ThreeDSView: UIScrollViewDelegate {
+    /// Prevents auto zoom when focusing a field in the web view
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+        return nil
     }
 }
 
 // MARK: - WebView delegate
 extension ThreeDSView: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        // Check if it is the return url
-        
+        // The card form names the query parameter it waits for, ex `auth_payer`. Landing on a url
+        // that carries it ends the authentication, and the whole url is handed back
         if let requestURL:URL = navigationAction.request.url,
            let triggerKeyword:String = cardRedirectionData.keyword,
            let waitedKeyword:String = triggeringValue(from: requestURL, with: triggerKeyword),
@@ -146,29 +118,26 @@ extension ThreeDSView: WKNavigationDelegate {
         }
         decisionHandler(.allow)
     }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if let timer = timer {
             timer.invalidate()
         }
-        
+
         timer = Timer.scheduledTimer(withTimeInterval: delayTime, repeats: false, block: { (timer) in
             timer.invalidate()
             self.idleForWhile()
         })
     }
-    
-    
-    
+
     func triggeringValue(from url:URL, with triggeringKeyword:String) -> String? {
         return tap_extractDataFromUrl(url,for:triggeringKeyword, shouldBase64Decode: false)
     }
 }
 
 
-// MARK: - Popup UI and Methods
+/// How main's 3ds flow presents the page, copied as it is on main
 extension ThreeDSView {
-    
-    
     func swiftEntryAttributes() -> EKAttributes {
         
         var attributes = EKAttributes.bottomFloat
@@ -196,5 +165,4 @@ extension ThreeDSView {
 
         return attributes
     }
-    
 }

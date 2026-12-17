@@ -37,7 +37,7 @@ jobs:
             echo "Tag $TAG does not match podspec version $VERSION"
             exit 1
           fi
-          SDK_VERSION=$(grep -E "let tapCardSDKVersion" Sources/Card-iOS/Logic/Private/utils/SDKVersion.swift | sed -E 's/.*"(.*)".*/\1/')
+          SDK_VERSION=$(grep -E "let tapCardSDKVersion" Sources/Card-iOS/Logic/Shared/Private/utils/SDKVersion.swift | sed -E 's/.*"(.*)".*/\1/')
           if [ "$TAG" != "$SDK_VERSION" ]; then
             echo "Tag $TAG does not match tapCardSDKVersion $SDK_VERSION in SDKVersion.swift"
             exit 1

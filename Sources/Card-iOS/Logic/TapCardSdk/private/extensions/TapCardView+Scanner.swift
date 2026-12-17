@@ -1,16 +1,20 @@
 //
 //  TapCardView+Scanner.swift
-//  TapCardCheckOutKit
+//  Card-iOS
 //
-//  Created by Osama Rabie on 10/09/2023.
+//  The card scanner the card form asks for, and typing what it read into the form.
 //
 
 import Foundation
+import UIKit
+import AVFoundation
 import SharedDataModels_iOS
 
+/// Receives what the scanner read
 extension TapCardView: TapScannerViewControllerDelegate {
-    
+
     func cardScanned(with card: TapCard, and scanner: TapScannerViewController) {
+        cardScanner = nil
         scanner.dismiss(animated: true) {
             self.handleScanner(with: card)
         }

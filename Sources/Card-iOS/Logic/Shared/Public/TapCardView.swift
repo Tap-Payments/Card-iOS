@@ -1,5 +1,5 @@
 //
-//  WebCardView.swift
+//  TapCardView.swift
 //  TapCardCheckOutKit
 //
 //  Created by MahmoudShaabanAllam on 07/09/2023.
@@ -23,33 +23,28 @@ import SwiftEntryKit
     internal var cardNumber:String = ""
     /// Holds a reference to the prefilling card expiry if  any
     internal var cardExpiry:String = ""
-    /// Defines the base url for the Tap card sdk
-    internal static var tapCardBaseUrl:String = "https://sdk.beta.tap.company/v2/card/wrapper?configurations="
-    /// The headers encryption keys. Constants: they are never taken from the network.
-    internal static let sandboxKey:String = """
------BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
-h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
-BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
-SZhWp4Mnd6wjVgXAsQIDAQAB
------END PUBLIC KEY-----
-"""
-    internal static let productionKey:String = """
------BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
-h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
-BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
-SZhWp4Mnd6wjVgXAsQIDAQAB
------END PUBLIC KEY-----
-"""
-    /// Defines the scanner object to be called whenever needed
-    internal var fullScanner:TapFullScreenScannerViewController?
     /// Defines the UIViewController passed from the parent app to present the scanner controller within
     internal var presentScannerIn:UIViewController? = nil
-    /// keeps a hold of the loaded web sdk configurations url
+    /// keeps a hold of the loaded card form url, the one the config api answered with
     internal var currentlyLoadedCardConfigurations:URL?
+    /// keeps a hold of the configurations the card form was asked for. The url no longer carries
+    /// them, so the locale, theme, edges and public key are read from here
+    internal var currentlyLoadedConfigDict:[String:Any]?
     /// holds the initial width
     internal var initialWidth:CGFloat = 0
+    /// The card scanner currently on screen, nil when there is none
+    internal weak var cardScanner:TapScannerViewController?
+    /// The 3ds page currently loading or on screen, nil when there is none
+    internal var threeDsView:ThreeDSView?
+    /// The passkey authentication running in the system browser, nil when there is none
+    internal var threeDSPasskeySession:ThreeDSPasskeySession?
+    /// The last 3ds the card form asked for, so a passkey callback still knows its return url
+    internal var lastCardRedirection:CardRedirection?
+    /// Whether the passkey browser runs as a private session. Drops the "wants to use .. to sign in"
+    /// alert at the cost of safari's shared cookies
+    internal static var threeDSPrefersEphemeralSession:Bool = true
+    /// The return url a passkey authentication falls back to when the card form named none
+    internal static var threeDSCallback:ThreeDSCallback = .https(host: "sdk.dev.tap.company", path: "/")
     /// Stops the payer from copying or cutting text out of the card fields (card number, expiry,
     /// CVV, card holder name). Pasting still works. On by default.
     /// Set it before `initTapCardSDK`: it applies from the next load of the card form.
@@ -58,11 +53,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     }
     /// The headers encryption key
     internal var headersEncryptionPublicKey:String {
-        if getCardKey().contains("test") {
-            return TapCardView.sandboxKey
-        }else{
-            return TapCardView.productionKey
-        }
+        return UrlBasedUtils.publicEncryptionKey(for: getCardKey())
     }
     //MARK: - Init methods
     override init(frame: CGRect) {
@@ -85,7 +76,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     
     /// Used to open a url inside the Tap card web sdk.
     /// - Parameter url: The url needed to load.
-    private func openUrl(url: URL?) {
+    internal func openUrl(url: URL?) {
         guard let url = url else {
             delegate?.onError?(data: "{\"error\":\"Failed to build the card url\"}")
             return
@@ -180,6 +171,33 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     }
     
     
+    /// Takes down everything a running payment put on screen and forgets what it left behind,
+    /// without touching the card form itself .. a 3ds page, the card scanner, a passkey running in
+    /// safari, and the redirection details a later challenge would read the return url out of
+    internal func teardown() {
+        let work:() -> Void = { [weak self] in
+            guard let self = self else { return }
+
+            if self.threeDsView != nil {
+                self.threeDsView = nil
+                TapBrowserChrome.dismiss(name: TapBrowserChrome.threeDSEntryName)
+            }
+
+            if let scanner:TapScannerViewController = self.cardScanner {
+                self.cardScanner = nil
+                scanner.presentingViewController?.dismiss(animated: false)
+            }
+
+            // Closes the browser without telling the delegate, the payment it belonged to is over
+            self.threeDSPasskeySession?.cancel()
+            self.threeDSPasskeySession = nil
+
+            self.lastCardRedirection = nil
+        }
+
+        if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+    }
+
     /// Will handle passing the scanned data to the web based sdk
     /// - Parameter with scannedCard: The card data needed to be passed to the web card sdk
     internal func handleScanner(with scannedCard:TapCard) {
@@ -261,6 +279,13 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             return
         }
         
+        // A passkey challenge can not run inside a web view, it goes to safari instead
+        lastCardRedirection = cardRedirection
+        if TapCardView.requiresSystemBrowser(threeDsUrl: threeDsUrl, key: cardRedirection.keyword) {
+            startFidoAuthentication(with: cardRedirection)
+            return
+        }
+
         // This means we are ok to start the authentication process
         let threeDsView:ThreeDSView = .init(frame: .zero)
         // Set to web view the needed urls
@@ -272,6 +297,7 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             // reload the card data
             self.openUrl(url: self.currentlyLoadedCardConfigurations)
             // inform the merchant
+            self.delegate?.onCanceled?()
             self.delegate?.onError?(data: "Payer canceled three ds process")
             // dismiss the threeds page
             SwiftEntryKit.dismiss()
@@ -314,18 +340,33 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
                 withJSONObject: error,
                 options: []), encoding: .utf8) ?? "In order to be able to use the scanner, you need to reconfigure the card and pass presentScannerIn")
             return }
+        // One scanner at a time. A second tap while one is opening or open is ignored
+        guard cardScanner == nil else {
+            tapLog("TapCard: a scanner is already open, ignoring this one")
+            return
+        }
         let scannerController:TapScannerViewController = .init()
         scannerController.delegate = self
+        // Remembered so `teardown()` can close it. Weak: once the scanner is closed and released,
+        // this goes back to nil on its own
+        cardScanner = scannerController
         //scannerController.modalPresentationStyle = .overCurrentContext
         // Second grant the authorization to use the camera
         AVCaptureDevice.requestAccess(for: AVMediaType.video) { response in
             if response {
                 //access granted
                 DispatchQueue.main.async {
+                    // The card was set up again while the payer answered the camera prompt,
+                    // so this scanner belongs to a payment that is over
+                    guard self.cardScanner === scannerController else { return }
                     presentScannerIn.present(scannerController, animated: true)
                     //SwiftEntryKit.display(entry: scannerController, using: ThreeDSView().swiftEntryAttributes())
                 }
             }else {
+                // No scanner will open, so a later tap can try again
+                DispatchQueue.main.async {
+                    if self.cardScanner === scannerController { self.cardScanner = nil }
+                }
                 self.delegate?.onError?(data: "{\"error\":\"The user didn't approve accessing the camera.\"}")
             }
         }
@@ -354,6 +395,8 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
     ///  - Parameter presentScannerIn: We will need a reference to the controller that we can present from the card scanner feature
     @objc public func initTapCardSDK(configDict: [String : Any], delegate: TapCardViewDelegate? = nil, presentScannerIn:UIViewController? = nil, cardNumber:String = "", cardExpiry:String = "") {
         
+        // Whatever the last configuration left on screen does not belong to this one
+        teardown()
         self.delegate = delegate
         self.presentScannerIn = presentScannerIn ?? self.parentViewController
         // Remove any non numerical charachters for passed card number and date
@@ -362,38 +405,17 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
         
         // We will have to add app related information to the request
         var updatedConfigurations:[String:Any] = configDict
-        updatedConfigurations["headers"] = generateApplicationHeader()
         updatedConfigurations["sdkVersion"] = "1"
+        // Tells the config api which form to answer with, and that it is rendered inside an app
+        updatedConfigurations["paymentMethod"] = "card"
+        updatedConfigurations["platform"] = "mobile"
         // We will have to force NFC to false in iOS
         self.update(dictionary: &updatedConfigurations, at: ["features","alternativeCardInputs","cardNFC"], with: false)
-        
-        // Then we need to load base url and encryption keys from cdn
-        // We will first need to try to load the latest base url from the CDN to make sure our backend doesn't want us to look somewhere else
-        if let url = URL(string: "https://tap-sdks.b-cdn.net/mobile/card/1.0.3/base_url.json") {
-            var cdnRequest = URLRequest(url: url)
-            cdnRequest.timeoutInterval = 2
-            cdnRequest.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-            URLSession.shared.dataTask(with: cdnRequest) { data, response, error in
-                self.setLoadedDataFromCDN(data: data)
-                // we need to update the intent with the sdk info
-                self.postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
-              }.resume()
-        }else{
-            // Use the default embedded values as a fallback of all we need to update the intent with the sdk info
-            postLoadingFromCDN(configDict: updatedConfigurations, delegate: delegate)
-        }
-    }
-    
-    /// Saves the data loaded from the CDN to be used afterwards
-    /// - Parameter data: The data loaded from the CDN file
-    /// Only the base url is taken from the file, and only when it is an https url on a Tap domain.
-    /// The file isn't signed, so the encryption keys in it are ignored and the embedded ones are used.
-    internal func setLoadedDataFromCDN(data: Data?) {
-        guard let data = data,
-              let cdnResponse = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-              let cdnBaseUrlString = cdnResponse["baseURL"] as? String,
-              TapCardView.isTapURL(URL(string: cdnBaseUrlString)) else { return }
-        TapCardView.tapCardBaseUrl = cdnBaseUrlString
+        // Kept before anything is generated, the headers are encrypted with a key picked by the public key in here
+        currentlyLoadedConfigDict = updatedConfigurations
+
+        // Then we ask the config api for the card form
+        loadCardForm(configDict: updatedConfigurations)
     }
     
     /// - Returns: true for an https url whose host is tap.company or one of its subdomains.
@@ -402,14 +424,26 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
               let host = url.host?.lowercased() else { return false }
         return host == "tap.company" || host.hasSuffix(".tap.company")
     }
-    
-    
-    internal func postLoadingFromCDN(configDict: [String : Any], delegate: TapCardViewDelegate? = nil) {
-        do {
-            try openUrl(url: URL(string: generateTapCardSdkURL(from: configDict)))
-        }
-        catch {
-            self.delegate?.onError?(data: "{error:\(error.localizedDescription)}")
+
+
+    /// Asks the config api for the card form, and loads it
+    /// - Parameter configDict: The card configurations, ready to be sent
+    internal func loadCardForm(configDict: [String : Any]) {
+        // Encrypted with the keys embedded in the sdk, never with keys taken from the network
+        let headers:[String:String] = UrlBasedUtils.generateApplicationHeader(headersEncryptionPublicKey: headersEncryptionPublicKey)
+        tapLog("TapCard: asking the config api for the card form")
+        UrlBasedUtils.requestCardFormUrl(with: configDict, headers: headers) { cardFormUrl, error in
+            DispatchQueue.main.async {
+                guard let cardFormUrl = cardFormUrl else {
+                    tapLog("TapCard: the card form did not load, \(error ?? "no reason given")")
+                    // Valid json, so a merchant parsing it does not trip over it
+                    let errorData:Data? = try? JSONSerialization.data(withJSONObject: ["error": error ?? "Failed to load the card form"])
+                    self.delegate?.onError?(data: errorData.flatMap { String(data: $0, encoding: .utf8) } ?? "{\"error\":\"Failed to load the card form\"}")
+                    return
+                }
+                tapLog("TapCard: loading the card form")
+                self.openUrl(url: cardFormUrl)
+            }
         }
     }
     
