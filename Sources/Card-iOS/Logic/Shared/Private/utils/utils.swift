@@ -1,6 +1,6 @@
 //
 //  utils.swift
-//  TapCardCheckOutKit
+//  Card-iOS
 //
 //  Created by Osama Rabie on 08/09/2023.
 //
@@ -10,51 +10,120 @@ import UIKit
 import CoreTelephony
 import SharedDataModels_iOS
 
-internal extension TapCardView {
-    //MARK: - Generate tap card sdk url methods
-    
-    ///  Generates a card sdk url with correctly encoded values
-    ///  - Parameter from configurations: the Dictionaty configurations to be url encoded
-    func generateTapCardSdkURL(from configuration: [String : Any]) throws -> String {
+/// Everything the card sdk needs from the network: where the servers are, the encryption keys the
+/// headers are signed with, and the call that gets the card form
+internal class UrlBasedUtils {
+    //MARK: - Base urls & keys
+
+    /// The base url of the checkout mw, the config api lives under it
+    internal static var checkoutMWBaseURL:String = "https://mw-sdk.dev.tap.company/v2/"
+    /// The config api. Takes the card configuration and answers with the url of the card form to load
+    internal static var cardConfigApiUrl:String {
+        return "\(checkoutMWBaseURL)button/config"
+    }
+    /// The headers encryption keys. Constants on purpose: they are never taken from the network.
+    /// The cdn file that used to override them isn't signed, so whoever could change it (or the
+    /// network on the way) could pick the key the device and app details are encrypted with.
+    ///
+    /// The public key to use in case of sandbox transaction
+    internal static let sandboxEncryptionKey:String = """
+-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
+h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
+BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
+SZhWp4Mnd6wjVgXAsQIDAQAB
+-----END PUBLIC KEY-----
+"""
+    /// The public key to use in case of production transaction
+    internal static let productionEncryptionKey:String = """
+-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8AX++RtxPZFtns4XzXFlDIxPB
+h0umN4qRXZaKDIlb6a3MknaB7psJWmf2l+e4Cfh9b5tey/+rZqpQ065eXTZfGCAu
+BLt+fYLQBhLfjRpk8S6hlIzc1Kdjg65uqzMwcTd0p7I4KLwHk1I0oXzuEu53fU1L
+SZhWp4Mnd6wjVgXAsQIDAQAB
+-----END PUBLIC KEY-----
+"""
+    /// The encryption key the headers are signed with, picked by the merchant's public key
+    /// - Parameter publicKey: The merchant's public key pk_.....
+    internal static func publicEncryptionKey(for publicKey:String) -> String {
+        if publicKey.contains("test") {
+            return sandboxEncryptionKey
+        }else{
+            return productionEncryptionKey
+        }
+    }
+
+    //MARK: - Card form url
+
+    ///  Asks the config api for the card form url.
+    ///
+    ///  The configuration is posted as the body and the api answers with the `redirect_url` of a page
+    ///  that already knows it, so the configuration never travels inside the url the web view loads.
+    ///  The application & mdn headers go both in the body, where the card form reads them, and on the
+    ///  request itself, the same way the pay button signs its calls to the mw.
+    ///  - Parameter configuration: The card configuration, as it should reach the card form
+    ///  - Parameter headers: The application & mdn headers, from `generateApplicationHeader()`
+    ///  - Parameter completion: Called with the card form url, or with the error that stopped it. Not on the main thread
+    static func requestCardFormUrl(with configuration: [String : Any], headers: [String:String], completion: @escaping (_ cardFormUrl:URL?, _ error:String?) -> Void) {
+        guard let configApiUrl:URL = URL(string: cardConfigApiUrl) else {
+            completion(nil, "invalid config api url \(cardConfigApiUrl)")
+            return
+        }
+
+        var body:[String:Any] = configuration
+        body["headers"] = headers
+
+        let bodyData:Data
         do {
-            // Make sure we have a valid string:any dictionaty
-            let data = try JSONSerialization.data(withJSONObject: configuration, options: .prettyPrinted)
-            let jsonString = NSString(data: data, encoding: NSUTF8StringEncoding)
-            // ul encode the generated string
-            let urlEncodedJson = jsonString!.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed)
-            let urlString = "\(TapCardView.tapCardBaseUrl)\(urlEncodedJson!)"
-            return urlString
+            bodyData = try JSONSerialization.data(withJSONObject: body, options: [])
+        } catch {
+            completion(nil, "request error \(error.localizedDescription)")
+            return
         }
-        catch {
-            throw error
-        }
+
+        var request = URLRequest(url: configApiUrl)
+        request.httpMethod = "POST"
+        request.httpBody = bodyData
+        request.timeoutInterval = Constants.timeoutInterval
+        request.cachePolicy = Constants.cachePolicy
+        request.setValue(Constants.HTTPHeaderValueKey.jsonContentTypeHeaderValue, forHTTPHeaderField: Constants.HTTPHeaderKey.contentTypeHeaderName)
+        request.setValue(Constants.HTTPHeaderValueKey.jsonContentTypeHeaderValue, forHTTPHeaderField: Constants.HTTPHeaderKey.accept)
+        request.setValue(headers[Constants.HTTPHeaderKey.application] ?? "", forHTTPHeaderField: Constants.HTTPHeaderKey.application)
+        request.setValue(headers[Constants.HTTPHeaderKey.mdn] ?? "", forHTTPHeaderField: Constants.HTTPHeaderKey.mdn)
+
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            guard let data = data,
+                  let response = response as? HTTPURLResponse,
+                  error == nil else {
+                completion(nil, "network error \(error?.localizedDescription ?? URLError(.badServerResponse).localizedDescription)")
+                return
+            }
+
+            let responseString:String = String(data: data, encoding: .utf8) ?? ""
+
+            guard Constants.successStatusCodes ~= response.statusCode else {
+                completion(nil, "api error \(responseString.isEmpty ? "status code \(response.statusCode)" : responseString)")
+                return
+            }
+
+            guard let jsonObject = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+                  let redirectUrlString:String = jsonObject["redirect_url"] as? String,
+                  let cardFormUrl:URL = URL(string: redirectUrlString) else {
+                completion(nil, "response error \(responseString)")
+                return
+            }
+
+            completion(cardFormUrl, nil)
+        }.resume()
     }
-    
-    ///  Generates a card sdk url with correctly encoded values
-    ///  - Parameter from configurations: the configurations to be url encoded
-    func generateTapCardSdkURL(from configuration: TapCardConfiguration) throws -> String {
-        do {
-            // ul encode the generated string
-            return try generateTapCardSdkURL(from: configuration.dictionary ?? [:])
-        }catch {
-            throw error
-        }
-    }
-    
-    ///  Generates a card sdk url with correctly encoded values
-    ///  - Parameter from configurations: the String configurations to be url encoded
-    func generateTapCardSdkURL(from configuration: String) -> String {
-        let urlEncodedJson = configuration.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed)
-        // ul encode the generated string
-        return "\(TapCardView.tapCardBaseUrl)\(urlEncodedJson!)"
-    }
-    
+
     //MARK: - Network's headers
     
     /// Generates the mdn & the application required headers
-    func generateApplicationHeader() -> [String:String] {
+    /// - Parameter headersEncryptionPublicKey: The encryption key to be used
+    static func generateApplicationHeader(headersEncryptionPublicKey:String) -> [String:String] {
         return [
-            Constants.HTTPHeaderKey.application: applicationHeaderValue,
+            Constants.HTTPHeaderKey.application: applicationHeaderValue(headersEncryptionPublicKey: headersEncryptionPublicKey),
             Constants.HTTPHeaderKey.mdn: Crypter.encrypt(TapApplicationPlistInfo.shared.bundleIdentifier ?? "", using: headersEncryptionPublicKey) ?? ""
         ]
     }
@@ -62,9 +131,10 @@ internal extension TapCardView {
     
     
     /// HTTP headers that contains the device and app info
-    private var applicationHeaderValue: String {
+    /// - Parameter headersEncryptionPublicKey: The encryption key to be used
+    static private func applicationHeaderValue(headersEncryptionPublicKey:String) -> String {
         
-        var applicationDetails = applicationStaticDetails()
+        var applicationDetails = applicationStaticDetails(headersEncryptionPublicKey: headersEncryptionPublicKey)
         
         let localeIdentifier = "en"
         
@@ -76,8 +146,9 @@ internal extension TapCardView {
         return result
     }
     
-    /// A computed variable that generates at access time the required static headers by the server.
-    func applicationStaticDetails() -> [String: String] {
+    /// Generates at access time the required static headers by the server.
+    /// - Parameter headersEncryptionPublicKey: The encryption key to be used
+    static func applicationStaticDetails(headersEncryptionPublicKey:String) -> [String: String] {
         
         /*guard let bundleID = TapApplicationPlistInfo.shared.bundleIdentifier, !bundleID.isEmpty else {
          
@@ -143,6 +214,7 @@ internal extension TapCardView {
             fileprivate static let application              = "application"
             fileprivate static let sessionToken             = "session_token"
             fileprivate static let contentTypeHeaderName    = "Content-Type"
+            fileprivate static let accept                   = "Accept"
             fileprivate static let token                    = "session"
             fileprivate static let mdn                      = "mdn"
             
@@ -173,7 +245,7 @@ internal extension TapCardView {
     }
     
     
-    func getDeviceCode() -> String? {
+    static func getDeviceCode() -> String? {
         var systemInfo = utsname()
         uname(&systemInfo)
         let modelCode = withUnsafePointer(to: &systemInfo.machine) {
@@ -182,31 +254,5 @@ internal extension TapCardView {
             }
         }
         return modelCode
-    }
-}
-
-internal extension Encodable {
-    var dictionary: [String: Any]? {
-        guard let data = try? JSONEncoder().encode(self) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data, options: .allowFragments)).flatMap { $0 as? [String: Any] }
-    }
-}
-
-
-
-
-internal extension NSObject {
-    var requestedValues: [String: Any]? {
-        get { return value(forKeyPath: "requestedValues") as? [String: Any] }
-        set { setValue(newValue, forKeyPath: "requestedValues") }
-    }
-    func value(forKey key: String, withFilterType filterType: String) -> NSObject? {
-        return (value(forKeyPath: key) as? [NSObject])?.first { $0.value(forKeyPath: "filterType") as? String == filterType }
-    }
-}
-
-internal extension UIView {
-    func subview(of classType: AnyClass?) -> UIView? {
-        return subviews.first { type(of: $0) == classType }
     }
 }

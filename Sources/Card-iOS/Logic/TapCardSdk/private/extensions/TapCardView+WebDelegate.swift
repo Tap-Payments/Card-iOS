@@ -60,9 +60,11 @@ extension TapCardView:WKNavigationDelegate {
             delegate?.onSuccess?(data: tap_extractDataFromUrl(url.absoluteURL))
             break
         case _ where url.absoluteString.contains("on3dsRedirect"):
+            delegate?.onThreeDSRedirect?(data: tap_extractDataFromUrl(url.absoluteURL))
             handleRedirection(data: tap_extractDataFromUrl(url.absoluteURL))
             break
         case _ where url.absoluteString.contains("onScannerClick"):
+            delegate?.onScannerClick?()
             scanCard()
             break
         case _ where url.absoluteString.contains("onChangeSaveCardLater"):
