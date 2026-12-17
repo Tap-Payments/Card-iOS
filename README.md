@@ -1194,7 +1194,7 @@ The response here will differ based on the scope:
         "version": "3DS1",
         "channel": "PAYER_BROWSER",
         "purpose": "Transaction",
-        "url": "https://authenticate.alpha.tap.company/redirect/auth_payer_MhIp23231913vYjl18nx94755",
+        "url": "REPLACE_WITH_AUTH_REDIRECT_URL",
         "transStatus": "Y",
         "mode": "C"
     },
