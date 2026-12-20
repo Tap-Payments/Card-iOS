@@ -96,6 +96,9 @@ import SwiftEntryKit
     private func setupWebView() {
         // Creates needed configuration for the web view
         let config = WKWebViewConfiguration()
+        // Nothing the card form stores (cookies, local storage) outlives the view, and none of it is
+        // shared with the merchant's own web views
+        config.websiteDataStore = .nonPersistent()
         webView = WKWebView(frame: .zero, configuration: config)
         installUserScripts()
         // Let us make sure it is of a clear background and opaque, not to interfer with the merchant's app background
@@ -308,6 +311,13 @@ import SwiftEntryKit
         threeDsView.redirectionReached = { redirectionUrl in
             SwiftEntryKit.dismiss {
                 DispatchQueue.main.async {
+                    // The issuer's page can be on any host, but where it ends up has to be a Tap
+                    // page or the return host the card form announced. Nothing else is handed back
+                    guard self.isAllowedAuthenticationReturn(URL(string: redirectionUrl)) else {
+                        tapLog("TapCard: the 3ds ended on a url that is not an expected return page")
+                        self.delegate?.onError?(data: "Failed to start authentication process")
+                        return
+                    }
                     self.passRedirectionDataToSDK(rediectionUrl: redirectionUrl)
                 }
             }
@@ -439,6 +449,13 @@ import SwiftEntryKit
                     // Valid json, so a merchant parsing it does not trip over it
                     let errorData:Data? = try? JSONSerialization.data(withJSONObject: ["error": error ?? "Failed to load the card form"])
                     self.delegate?.onError?(data: errorData.flatMap { String(data: $0, encoding: .utf8) } ?? "{\"error\":\"Failed to load the card form\"}")
+                    return
+                }
+                // The config api names the page that will hold the card fields, so it has to be a Tap
+                // page. Refusing it here tells the merchant, instead of a blank form
+                guard TapCardView.isTapURL(cardFormUrl) else {
+                    tapLog("TapCard: the config api named a card form that is not on Tap's domain")
+                    self.delegate?.onError?(data: "{\"error\":\"Failed to load the card form\"}")
                     return
                 }
                 tapLog("TapCard: loading the card form")

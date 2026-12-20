@@ -6,7 +6,7 @@
 import Foundation
 
 /// An enum with all possible values expected as callbacks from the card web sdk
-internal enum CallBackSchemeEnum:String {
+internal enum CallBackSchemeEnum:String, CaseIterable {
     /// Will be called only when the card form is rendered
     case onReady
     /// The customer focused one of the card fields
@@ -34,4 +34,12 @@ internal enum CallBackSchemeEnum:String {
 
     /// The scheme the card form fires its events on
     internal static let cardWebSdkScheme:String = "tapCardWebSDK://"
+
+    /// The event a card form url names, read from the url's host and matched whole, ignoring case
+    /// - Parameter url: ex `tapCardWebSDK://onSuccess?data=...`
+    /// - Returns: The event, or nil when the host is not one of them
+    internal static func event(from url:URL) -> CallBackSchemeEnum? {
+        guard let host:String = url.host?.lowercased() else { return nil }
+        return allCases.first { $0.rawValue.lowercased() == host }
+    }
 }

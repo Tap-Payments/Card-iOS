@@ -74,7 +74,27 @@ extension TapCardView: ThreeDSPasskeySessionDelegate {
     func threeDSPasskeySession(_ session: ThreeDSPasskeySession, didSucceedWith redirectionUrl: String) {
         tapLog("TapCard: the passkey came back on \(redirectionUrl)")
         threeDSPasskeySession = nil
+        // What goes back into the card form has to land on Tap's own return page, or on the return
+        // host the card form named. Anything else the browser came back with is not handed over
+        guard isAllowedAuthenticationReturn(URL(string: redirectionUrl)) else {
+            tapLog("TapCard: the passkey came back on a url that is not an expected return page")
+            delegate?.onError?(data: "Failed to start authentication process")
+            return
+        }
         passRedirectionDataToSDK(rediectionUrl: redirectionUrl)
+    }
+
+    /// Whether a url can end an authentication: an https url on Tap's domain, or on the host of the
+    /// return url the card form announced for this very authentication
+    /// - Parameter url: Where the authentication ended
+    internal func isAllowedAuthenticationReturn(_ url:URL?) -> Bool {
+        guard let url = url, url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
+        if TapCardView.isTapURL(url) { return true }
+        if let announced:String = lastCardRedirection?.redirectUrl,
+           let announcedHost:String = URL(string: announced)?.host?.lowercased() {
+            return host == announcedHost
+        }
+        return false
     }
 
     /// The payer closed the browser before finishing, the same as backing out of the 3ds page

@@ -102,14 +102,17 @@ SZhWp4Mnd6wjVgXAsQIDAQAB
             let responseString:String = String(data: data, encoding: .utf8) ?? ""
 
             guard Constants.successStatusCodes ~= response.statusCode else {
-                completion(nil, "api error \(responseString.isEmpty ? "status code \(response.statusCode)" : responseString)")
+                // What the api said is for the debug log. The merchant is told the status, not the body
+                tapLog("TapCard: the config api answered \(response.statusCode) with \(responseString)")
+                completion(nil, "api error, status code \(response.statusCode)")
                 return
             }
 
             guard let jsonObject = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
                   let redirectUrlString:String = jsonObject["redirect_url"] as? String,
                   let cardFormUrl:URL = URL(string: redirectUrlString) else {
-                completion(nil, "response error \(responseString)")
+                tapLog("TapCard: the config api's answer had no card form url, \(responseString)")
+                completion(nil, "response error, no card form url")
                 return
             }
 

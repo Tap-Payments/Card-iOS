@@ -38,44 +38,44 @@ extension TapCardView:WKNavigationDelegate {
             return
         }
         action = .cancel
-        
-        switch url.absoluteString {
-        case _ where url.absoluteString.contains("onReady"):
+
+        // Only a frame that is itself on a Tap page may speak for the card form. A frame from any
+        // other host could otherwise fire `onSuccess` or `onError` at the merchant
+        guard TapCardView.isTapURL(navigationAction.sourceFrame.request.url) else {
+            tapLog("TapCard: ignored an event from a frame that is not Tap's")
+            return
+        }
+
+        // The event is the url's host, matched whole. Searching the full url for a name would let
+        // a payload that happens to contain another event's name reach the wrong handler
+        guard let event:CallBackSchemeEnum = CallBackSchemeEnum.event(from: url) else { return }
+
+        switch event {
+        case .onReady:
             handleOnReady()
-            break
-        case _ where url.absoluteString.contains("onFocus"):
-        //handleRedirection(data: "{\"threeDsUrl\":\"https://www.google.com/?client=safari\", \"redirectUrl\":\"https://sdk.dev.tap.company\",\"keyword\":\"auth_payer\"}")
+        case .onFocus:
             delegate?.onFocus?()
-            break
-        case _ where url.absoluteString.contains("onBinIdentification"):
+        case .onBinIdentification:
             delegate?.onBinIdentification?(data: tap_extractDataFromUrl(url.absoluteURL))
-            break
-        case _ where url.absoluteString.contains("onInvalidInput"):
+        case .onInvalidInput:
             delegate?.onInvalidInput?(invalid: Bool(tap_extractDataFromUrl(url.absoluteURL).lowercased()) ?? false)
-            break
-        case _ where url.absoluteString.contains("onError"):
+        case .onError:
             delegate?.onError?(data: tap_extractDataFromUrl(url.absoluteURL))
-            break
-        case _ where url.absoluteString.contains("onSuccess"):
+        case .onSuccess:
             delegate?.onSuccess?(data: tap_extractDataFromUrl(url.absoluteURL))
-            break
-        case _ where url.absoluteString.contains("on3dsRedirect"):
+        case .on3dsRedirect:
             delegate?.onThreeDSRedirect?(data: tap_extractDataFromUrl(url.absoluteURL))
             handleRedirection(data: tap_extractDataFromUrl(url.absoluteURL))
-            break
-        case _ where url.absoluteString.contains("onScannerClick"):
+        case .onScannerClick:
             delegate?.onScannerClick?()
             scanCard()
-            break
-        case _ where url.absoluteString.contains("onChangeSaveCardLater"):
+        case .onChangeSaveCardLater:
             delegate?.onChangeSaveCard?(enabled: Bool(tap_extractDataFromUrl(url.absoluteURL).lowercased()) ?? false)
-            break
-        case _ where url.absoluteString.contains("onHeightChange"):
-            
+        case .onHeightChange:
             let height = Double(tap_extractDataFromUrl(url,shouldBase64Decode: false))
             self.changeHeight(to: height)
-            break
-        default:
+        case .onCancel, .onPasskeyRedirect:
+            // Not acted on from the card form's own page
             break
         }
     }
