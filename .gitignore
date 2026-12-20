@@ -1,2 +1,8 @@
 # Your own sandbox keys for the example app (see keys.local.example.json)
 /keys.local.json
+
+# macOS Finder files
+.DS_Store
+
+# SwiftPM build output
+/.build/

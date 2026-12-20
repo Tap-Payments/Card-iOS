@@ -18,6 +18,16 @@ final class EventBridgeTests: XCTestCase {
         XCTAssertNil(CallBackSchemeEnum.event(from: URL(string: "tapCardWebSDK://notAnEvent?x=onSuccess")!))
     }
 
+    func testEveryEventTheCardFormSendsIsKnown() {
+        // The callbacks the card web page fires (mobile/card route)
+        let sent = ["onReady", "onFocus", "onBinIdentification", "onValidInput", "onInvalidInput", "onError",
+                    "onSuccess", "on3dsRedirect", "onNfcClick", "onScannerClick", "onChangeSaveCardLater", "onHeightChange"]
+        for name in sent {
+            XCTAssertNotNil(CallBackSchemeEnum.event(from: URL(string: "tapCardWebSDK://\(name)")!), name)
+        }
+        XCTAssertEqual(CallBackSchemeEnum.event(from: URL(string: "tapCardWebSDK://onValidInput?data=dHJ1ZQ==")!), .onValidInput)
+    }
+
     func testTapUrlsOnly() {
         XCTAssertTrue(TapCardView.isTapURL(URL(string: "https://sdk.tap.company/x")))
         XCTAssertFalse(TapCardView.isTapURL(URL(string: "http://sdk.tap.company/x")))

@@ -39,6 +39,14 @@ class CardSettingsViewController: FormViewController {
                         keyRow.value = key.publicKey
                         keyRow.updateCell()
                     }
+                    // The merchant the key belongs to
+                    if let merchantId = key.merchantId, !merchantId.isEmpty {
+                        self.update(dictionary: &self.config!, at: ["merchant","id"], with: merchantId)
+                        if let merchantRow = self.form.rowBy(tag: "merchant.id") as? TextRow {
+                            merchantRow.value = merchantId
+                            merchantRow.updateCell()
+                        }
+                    }
                 }
             }
         }
@@ -66,10 +74,10 @@ class CardSettingsViewController: FormViewController {
         form +++ Section("purpose")
         <<< AlertRow<String>("purpose"){ row in
             row.title = "Token purpose"
-            row.options = ["Charge","Authorize", "Save Token"]
-            row.value = config?["purpose"] as? String ?? "Charge"
+            row.options = ["CHARGE","AUTHORIZE","SAVE_TOKEN","SAVE_AUTHENTICATED_TOKEN"]
+            row.value = config?["purpose"] as? String ?? "CHARGE"
             row.onChange { row in
-                self.config?["purpose"] = row.value ?? "Charge"
+                self.config?["purpose"] = row.value ?? "CHARGE"
             }
         }
         
@@ -93,6 +101,13 @@ class CardSettingsViewController: FormViewController {
                 self.update(dictionary: &self.config!, at: ["transaction","paymentAgreement","contract","id"], with: row.value ?? "")
             }
         }
+        <<< optionalTextRow("transaction.id", title: "transaction id", path: ["transaction","id"])
+        <<< optionalTextRow("transaction.mode", title: "transaction mode", path: ["transaction","mode"])
+        <<< optionalTextRow("transaction.reference", title: "transaction reference", path: ["transaction","reference"])
+        <<< optionalMetadataRow("transaction.metadata", title: "transaction metadata", path: ["transaction","metadata"])
+        <<< optionalTextRow("transaction.intent.id", title: "intent.id", path: ["transaction","intent","id"])
+        <<< optionalTextRow("transaction.cardHolderLogin.type", title: "cardHolderLogin.type", path: ["transaction","cardHolderLogin","type"])
+        <<< optionalTextRow("transaction.cardHolderLogin.timestamp", title: "cardHolderLogin.timestamp", path: ["transaction","cardHolderLogin","timestamp"])
         
         
         form +++ Section("order")
@@ -107,7 +122,7 @@ class CardSettingsViewController: FormViewController {
         
         <<< AlertRow<String>("order.currency"){ row in
             row.title = "order currency"
-            row.options = ["SAR","EGP","KWD","QAR","OMR","BHD","AED","USD"]
+            row.options = ["AED","BHD","EGP","EUR","GBP","KWD","OMR","QAR","SAR","USD"]
             row.value = (config! as NSDictionary).value(forKeyPath: "order.currency") as? String ?? "SAR"
             row.onChange { row in
                 self.update(dictionary: &self.config!, at: ["order","currency"], with: row.value ?? "SAR")
@@ -133,6 +148,7 @@ class CardSettingsViewController: FormViewController {
                 self.update(dictionary: &self.config!, at: ["order","reference"], with: row.value ?? "")
             }
         }
+        <<< optionalMetadataRow("order.metadata", title: "order metadata", path: ["order","metadata"])
         
         form +++ Section("invoice")
         <<< TextRow("invoice.id"){ row in
@@ -208,6 +224,13 @@ class CardSettingsViewController: FormViewController {
                 self.update(dictionary: &self.config!, at: ["customer","editable"], with: row.value ?? true)
             }
         }
+        form.last! <<< customerNameLangRow()
+        <<< customerNameRow("customer.name.first", title: "first name", key: "first")
+        <<< customerNameRow("customer.name.middle", title: "middle name", key: "middle")
+        <<< customerNameRow("customer.name.last", title: "last name", key: "last")
+        <<< optionalTextRow("customer.contact.email", title: "contact email", path: ["customer","contact","email"])
+        <<< optionalTextRow("customer.contact.phone.countryCode", title: "phone country code", path: ["customer","contact","phone","countryCode"])
+        <<< optionalTextRow("customer.contact.phone.number", title: "phone number", path: ["customer","contact","phone","number"])
         
         
         form +++ Section("features")
@@ -248,10 +271,10 @@ class CardSettingsViewController: FormViewController {
         form +++ Section("acceptance")
         <<< MultipleSelectorRow<String>("acceptance.supportedSchemes"){ row in
             row.title = "supportedSchemes"
-            row.options = ["AMERICAN_EXPRESS","MADA","MASTERCARD","VISA","OMANNET"]
-            row.value = Set((config! as NSDictionary).value(forKeyPath: "acceptance.supportedSchemes") as? [String] ?? ["AMERICAN_EXPRESS","MADA","MASTERCARD","VISA","OMANNET"])
+            row.options = ["AMEX","BENEFIT","MADA","MASTERCARD","MEEZA","OMANNET","VISA"]
+            row.value = Set((config! as NSDictionary).value(forKeyPath: "acceptance.supportedSchemes") as? [String] ?? ["AMEX","MADA","MASTERCARD","VISA","OMANNET"])
             row.onChange { row in
-                self.update(dictionary: &self.config!, at: ["acceptance","supportedSchemes"], with: Array(row.value ?? ["AMERICAN_EXPRESS","MADA","MASTERCARD","VISA","OMANNET"]))
+                self.update(dictionary: &self.config!, at: ["acceptance","supportedSchemes"], with: Array(row.value ?? ["AMEX","MADA","MASTERCARD","VISA","OMANNET"]))
             }
         }
         
@@ -273,6 +296,22 @@ class CardSettingsViewController: FormViewController {
             }
         }
         
+        <<< optionalMultiRow("acceptance.supportedRegions", title: "supportedRegions",
+                             options: ["LOCAL","REGIONAL","GLOBAL"], path: ["acceptance","supportedRegions"])
+        <<< optionalMultiRow("acceptance.supportedPaymentTypes", title: "supportedPaymentTypes",
+                             options: ["CARD","DEVICE_WALLET","EXPRESS_CHECKOUT_WALLET","PASS_THRU_WALLET","STORED_VALUE_WALLET","CASH_WALLET","BNPL"],
+                             path: ["acceptance","supportedPaymentTypes"])
+        <<< TextRow("acceptance.supportedCountries"){ row in
+            row.title = "supportedCountries"
+            row.placeholder = "ISO codes, comma separated"
+            row.value = ((self.config! as NSDictionary).value(forKeyPath: "acceptance.supportedCountries") as? [String])?.joined(separator: ",")
+            row.onChange { row in
+                let codes = (row.value ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.filter { !$0.isEmpty }
+                if codes.isEmpty { self.remove(at: ["acceptance","supportedCountries"]) }
+                else { self.update(dictionary: &self.config!, at: ["acceptance","supportedCountries"], with: codes) }
+            }
+        }
+        
         
         form +++ Section("fieldVisibility.card")
         <<< SwitchRow("fieldVisibility.card.cardHolder"){ row in
@@ -287,6 +326,13 @@ class CardSettingsViewController: FormViewController {
             row.value = (config! as NSDictionary).value(forKeyPath: "fieldVisibility.card.cvv") as? Bool ?? true
             row.onChange { row in
                 self.update(dictionary: &self.config!, at: ["fieldVisibility","card","cvv"], with: row.value ?? true)
+            }
+        }
+        <<< SwitchRow("fieldVisibility.card.savedCardCVV"){ row in
+            row.title = "savedCardCVV"
+            row.value = (self.config! as NSDictionary).value(forKeyPath: "fieldVisibility.card.savedCardCVV") as? Bool ?? false
+            row.onChange { row in
+                self.update(dictionary: &self.config!, at: ["fieldVisibility","card","savedCardCVV"], with: row.value ?? false)
             }
         }
         
@@ -311,7 +357,7 @@ class CardSettingsViewController: FormViewController {
         
         <<< AlertRow<String>("interface.edges"){ row in
             row.title = "edges"
-            row.options = ["curved","flat"]
+            row.options = ["straight","curved","circular"]
             row.value = (config! as NSDictionary).value(forKeyPath: "interface.edges") as? String ?? "curved"
             row.onChange { row in
                 self.update(dictionary: &self.config!, at: ["interface","edges"], with: row.value ?? "curved")
@@ -353,24 +399,36 @@ class CardSettingsViewController: FormViewController {
             }
         }
         
+        form +++ Section("redirect & post")
+        <<< optionalTextRow("redirect.url", title: "redirect.url", path: ["redirect","url"])
+        <<< optionalTextRow("post.url", title: "post.url (webhook)", path: ["post","url"])
+        
         form +++ Section("Prefill Card")
         <<< AlertRow<String>("card.number"){ row in
             row.title = "Card number"
-            row.options = ["","4242424242424242","5123450000000008","4111 1111 1111 1111","4242424","4242"]
+            row.options = [""] + CardSettingsViewController.testCards.map { $0.label }
             row.value = ""
             row.onChange { row in
-                self.cardNumber = row.value ?? ""
+                guard let card = CardSettingsViewController.testCards.first(where: { $0.label == row.value }) else {
+                    self.cardNumber = ""
+                    return
+                }
+                self.cardNumber = card.number
+                // A card that only works with its own expiry brings it along
+                if let expiry = card.expiry {
+                    self.cardExpiry = expiry
+                }
             }
         }
         
         <<< AlertRow<String>("card.expiry"){ row in
-            row.title = "Card expiry YEAR 2025"
+            row.title = "Card expiry YEAR 2039"
             row.options = ["","01","02","03","04","05","06","07","08"]
             row.value = ""
             row.onChange { row in
                 self.cardExpiry = row.value ?? ""
                 if !self.cardExpiry.isEmpty {
-                    self.cardExpiry = "\(self.cardExpiry)/25"
+                    self.cardExpiry = "\(self.cardExpiry)/39"
                 }
             }
         }
@@ -460,3 +518,154 @@ class CardSettingsViewController: FormViewController {
 
 }
 
+// MARK: - Rows for keys that are only sent while they have a value
+extension CardSettingsViewController {
+
+    /// A text row for an optional key of the config. Cleared, the key is taken out of the config
+    func optionalTextRow(_ tag:String, title:String, path:[String]) -> TextRow {
+        return TextRow(tag) { row in
+            row.title = title
+            row.placeholder = "Optional"
+            row.value = (self.config! as NSDictionary).value(forKeyPath: path.joined(separator: ".")) as? String
+            row.onChange { row in
+                if let value = row.value, !value.isEmpty {
+                    self.update(dictionary: &self.config!, at: path, with: value)
+                } else {
+                    self.remove(at: path)
+                }
+            }
+        }
+    }
+
+    /// A multiple choice row for an optional list in the config. Nothing chosen, the key is taken out
+    func optionalMultiRow(_ tag:String, title:String, options:[String], path:[String]) -> MultipleSelectorRow<String> {
+        return MultipleSelectorRow<String>(tag) { row in
+            row.title = title
+            row.options = options
+            row.value = Set((self.config! as NSDictionary).value(forKeyPath: path.joined(separator: ".")) as? [String] ?? [])
+            row.onChange { row in
+                if let chosen = row.value, !chosen.isEmpty {
+                    self.update(dictionary: &self.config!, at: path, with: Array(chosen))
+                } else {
+                    self.remove(at: path)
+                }
+            }
+        }
+    }
+
+    /// Takes a key out of the config, however deep it is
+    func remove(at path:[String]) {
+        func strip(_ dict:[String:Any], _ path:ArraySlice<String>) -> [String:Any] {
+            var dict = dict
+            guard let first = path.first else { return dict }
+            if path.count == 1 {
+                dict.removeValue(forKey: first)
+            } else if let child = dict[first] as? [String:Any] {
+                dict[first] = strip(child, path.dropFirst())
+            }
+            return dict
+        }
+        config = strip(config ?? [:], path[...])
+    }
+}
+
+// MARK: - Rows for the schema's maps and the customer's name
+extension CardSettingsViewController {
+
+    /// A row for a map of strings, typed as json, ex `{"key":"value"}`. Cleared, the key is taken out
+    /// of the config. Anything that is not a map of strings is refused and shown in red
+    func optionalMetadataRow(_ tag:String, title:String, path:[String]) -> TextRow {
+        return TextRow(tag) { row in
+            row.title = title
+            row.placeholder = "{\"key\":\"value\"}"
+            if let map = (self.config! as NSDictionary).value(forKeyPath: path.joined(separator: ".")) as? [String:String],
+               let data = try? JSONSerialization.data(withJSONObject: map, options: [.sortedKeys]) {
+                row.value = String(data: data, encoding: .utf8)
+            }
+            row.onChange { row in
+                guard let text = row.value, !text.isEmpty else {
+                    self.remove(at: path)
+                    return
+                }
+                if let data = text.data(using: .utf8),
+                   let map = try? JSONSerialization.jsonObject(with: data) as? [String:String] {
+                    self.update(dictionary: &self.config!, at: path, with: map)
+                }
+            }
+            row.cellUpdate { cell, row in
+                // Red until it reads as a map of strings
+                var valid = true
+                if let text = row.value, !text.isEmpty {
+                    valid = (text.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String:String] }) != nil
+                }
+                cell.titleLabel?.textColor = valid ? .label : .red
+            }
+        }
+    }
+
+    /// The first name of the customer, `customer.name[0]`, which is where the schema keeps it
+    private var firstCustomerName:[String:Any] {
+        let names = (config?["customer"] as? [String:Any])?["name"] as? [[String:Any]]
+        return names?.first ?? [:]
+    }
+
+    /// Writes one key of `customer.name[0]`, taking it out when empty
+    private func setCustomerName(_ key:String, to value:String?) {
+        var name = firstCustomerName
+        if let value, !value.isEmpty { name[key] = value } else { name.removeValue(forKey: key) }
+        var customer = config?["customer"] as? [String:Any] ?? [:]
+        customer["name"] = name.isEmpty ? nil : [name]
+        config?["customer"] = customer
+    }
+
+    /// `first`, `middle` or `last` of the customer's name
+    func customerNameRow(_ tag:String, title:String, key:String) -> TextRow {
+        return TextRow(tag) { row in
+            row.title = title
+            row.placeholder = key == "middle" ? "Optional" : "Required by the schema when a name is sent"
+            row.value = self.firstCustomerName[key] as? String
+            row.onChange { row in self.setCustomerName(key, to: row.value) }
+        }
+    }
+
+    /// The language the customer's name is written in
+    func customerNameLangRow() -> AlertRow<String> {
+        return AlertRow<String>("customer.name.lang") { row in
+            row.title = "name language"
+            row.options = ["en","ar","dynamic"]
+            row.value = self.firstCustomerName["lang"] as? String
+            row.onChange { row in self.setCustomerName("lang", to: row.value) }
+        }
+    }
+}
+
+
+// MARK: - Sandbox test cards for the pre-fill
+extension CardSettingsViewController {
+
+    /// A sandbox card the Options screen can type into the form
+    struct TestCard {
+        let label: String
+        let number: String
+        /// `MM/YY`, for cards that only work with their own expiry. Nil uses the expiry row
+        let expiry: String?
+    }
+
+    /// The passkey cards come with their CVV and the OTP their 3ds page asks for in the label,
+    /// since the form only pre-fills the number and the expiry
+    static let testCards: [TestCard] = [
+        .init(label: "Visa passkey 0000000000000001 · CVV *** · OTP ***", number: "0000000000000001", expiry: "12/27"),
+        .init(label: "Visa passkey 0000000000000002 · CVV *** · OTP ***", number: "0000000000000002", expiry: "12/27"),
+        .init(label: "Visa passkey 0000000000000003 · CVV *** · OTP ***", number: "0000000000000003", expiry: "12/27"),
+        .init(label: "MC passkey 0000000000000004 · CVV *** · OTP ***", number: "0000000000000004", expiry: "12/30"),
+        .init(label: "MC passkey 0000000000000005 · CVV *** · OTP ***", number: "0000000000000005", expiry: "12/30"),
+        .init(label: "4242424242424242", number: "4242424242424242", expiry: nil),
+        .init(label: "5123450000000008", number: "5123450000000008", expiry: nil),
+        .init(label: "4508750015741019 (3ds challenge)", number: "4508750015741019", expiry: nil),
+        .init(label: "4440000009900010", number: "4440000009900010", expiry: nil),
+        .init(label: "5506900140100107", number: "5506900140100107", expiry: nil),
+        .init(label: "4111 1111 1111 1111", number: "4111111111111111", expiry: nil),
+        .init(label: "4242424 (incomplete)", number: "4242424", expiry: nil),
+        .init(label: "4242 (incomplete)", number: "4242", expiry: nil),
+    ]
+}

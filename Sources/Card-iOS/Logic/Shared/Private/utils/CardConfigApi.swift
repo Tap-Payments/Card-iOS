@@ -1,5 +1,5 @@
 //
-//  utils.swift
+//  CardConfigApi.swift
 //  Card-iOS
 //
 //  Created by Osama Rabie on 08/09/2023.
@@ -16,7 +16,7 @@ internal class UrlBasedUtils {
     //MARK: - Base urls & keys
 
     /// The base url of the checkout mw, the config api lives under it
-    internal static var checkoutMWBaseURL:String = "https://mw-sdk.dev.tap.company/v2/"
+    internal static var checkoutMWBaseURL:String = "https://mw-sdk.staging.tap.company/v2/"
     /// The config api. Takes the card configuration and answers with the url of the card form to load
     internal static var cardConfigApiUrl:String {
         return "\(checkoutMWBaseURL)button/config"

@@ -58,7 +58,10 @@ extension TapCardView:WKNavigationDelegate {
         case .onBinIdentification:
             delegate?.onBinIdentification?(data: tap_extractDataFromUrl(url.absoluteURL))
         case .onInvalidInput:
-            delegate?.onInvalidInput?(invalid: Bool(tap_extractDataFromUrl(url.absoluteURL).lowercased()) ?? false)
+            delegate?.onInvalidInput?(invalid: Bool(tap_extractDataFromUrl(url.absoluteURL).lowercased()) ?? true)
+        case .onValidInput:
+            // The card form tells valid and invalid apart by the event, merchants by the flag
+            delegate?.onInvalidInput?(invalid: false)
         case .onError:
             delegate?.onError?(data: tap_extractDataFromUrl(url.absoluteURL))
         case .onSuccess:
@@ -74,8 +77,8 @@ extension TapCardView:WKNavigationDelegate {
         case .onHeightChange:
             let height = Double(tap_extractDataFromUrl(url,shouldBase64Decode: false))
             self.changeHeight(to: height)
-        case .onCancel, .onPasskeyRedirect:
-            // Not acted on from the card form's own page
+        case .onCancel, .onPasskeyRedirect, .onNfcClick:
+            // Not acted on from the card form's own page. NFC is always off on iOS
             break
         }
     }

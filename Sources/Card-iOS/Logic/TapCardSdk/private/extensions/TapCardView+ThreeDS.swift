@@ -19,9 +19,16 @@ extension TapCardView {
     /// `onError` merchants already read to spot a cancel
     internal func handleCardAuthenticationCanceled() {
         tapLog("TapCard: the payer canceled the 3ds")
-        openUrl(url: currentlyLoadedCardConfigurations)
+        cancelAuthenticationInWebSDK()
         delegate?.onCanceled?()
         delegate?.onError?(data: "Payer canceled three ds process")
+    }
+
+    /// Tells the card form the authentication is over. The page drops the 3ds it was waiting for,
+    /// with no reload: a reload would ask the config api for a new form and clear what was typed.
+    /// `cancel` is the older name of the same function, kept by the page for deployed builds
+    internal func cancelAuthenticationInWebSDK() {
+        callWebSDK("(window.cancelAuthentication || window.cancel)")
     }
 
     //MARK: - Passkey

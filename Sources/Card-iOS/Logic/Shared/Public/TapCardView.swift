@@ -38,6 +38,9 @@ import SwiftEntryKit
     internal var threeDsView:ThreeDSView?
     /// The passkey authentication running in the system browser, nil when there is none
     internal var threeDSPasskeySession:ThreeDSPasskeySession?
+    /// A form loaded ahead of time with `TapCardView.preload`, shown inside this view, nil when
+    /// this view loads its own
+    internal var embeddedPreload:TapCardPreload?
     /// The last 3ds the card form asked for, so a passkey callback still knows its return url
     internal var lastCardRedirection:CardRedirection?
     /// Whether the passkey browser runs as a private session. Drops the "wants to use .. to sign in"
@@ -297,8 +300,8 @@ import SwiftEntryKit
         threeDsView.selectedLocale = getCardLocale()
         // Set to web view what should it when the process is canceled by the user
         threeDsView.threeDSCanceled = {
-            // reload the card data
-            self.openUrl(url: self.currentlyLoadedCardConfigurations)
+            // the card form drops the authentication it was waiting for
+            self.cancelAuthenticationInWebSDK()
             // inform the merchant
             self.delegate?.onCanceled?()
             self.delegate?.onError?(data: "Payer canceled three ds process")
@@ -407,8 +410,13 @@ import SwiftEntryKit
         
         // Whatever the last configuration left on screen does not belong to this one
         teardown()
+        releasePreloadedForm()
         self.delegate = delegate
         self.presentScannerIn = presentScannerIn ?? self.parentViewController
+        // A form preloaded with these very values is shown as it is, with nothing left to load
+        if showPreloadedForm(configDict: configDict, cardNumber: cardNumber, cardExpiry: cardExpiry) {
+            return
+        }
         // Remove any non numerical charachters for passed card number and date
         self.cardNumber = cardNumber.tap_byRemovingAllCharactersExcept("0123456789")
         self.cardExpiry = cardExpiry.tap_byRemovingAllCharactersExcept("0123456789/")
@@ -481,6 +489,10 @@ import SwiftEntryKit
     @objc public func generateTapToken() {
         // Let us instruct the card sdk to start the tokenizaion process
         endEditing(true)
+        if let preload = embeddedPreload {
+            preload.card.generateTapToken()
+            return
+        }
         callWebSDK("window.generateTapToken")
     }
     

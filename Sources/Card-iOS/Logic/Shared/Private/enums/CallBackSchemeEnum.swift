@@ -13,8 +13,10 @@ internal enum CallBackSchemeEnum:String, CaseIterable {
     case onFocus
     /// The card form identified the brand of the typed card
     case onBinIdentification
-    /// The validity of the typed card data changed
+    /// The typed card data became invalid
     case onInvalidInput
+    /// The typed card data became valid
+    case onValidInput
     /// An error happened with the card form or its apis
     case onError
     /// The token has been generated
@@ -27,6 +29,8 @@ internal enum CallBackSchemeEnum:String, CaseIterable {
     case onPasskeyRedirect
     /// The customer asked to scan a card
     case onScannerClick
+    /// The customer tapped the NFC button. Never shown on iOS, NFC is always turned off
+    case onNfcClick
     /// The customer switched the save card toggle
     case onChangeSaveCardLater
     /// The card form resized itself and wants the native view to follow
