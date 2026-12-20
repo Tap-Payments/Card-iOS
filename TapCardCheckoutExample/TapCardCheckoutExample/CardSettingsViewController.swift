@@ -651,14 +651,15 @@ extension CardSettingsViewController {
         let expiry: String?
     }
 
-    /// The passkey cards come with their CVV and the OTP their 3ds page asks for in the label,
-    /// since the form only pre-fills the number and the expiry
-    static let testCards: [TestCard] = [
-        .init(label: "Visa passkey 0000000000000001 · CVV *** · OTP ***", number: "0000000000000001", expiry: "12/27"),
-        .init(label: "Visa passkey 0000000000000002 · CVV *** · OTP ***", number: "0000000000000002", expiry: "12/27"),
-        .init(label: "Visa passkey 0000000000000003 · CVV *** · OTP ***", number: "0000000000000003", expiry: "12/27"),
-        .init(label: "MC passkey 0000000000000004 · CVV *** · OTP ***", number: "0000000000000004", expiry: "12/30"),
-        .init(label: "MC passkey 0000000000000005 · CVV *** · OTP ***", number: "0000000000000005", expiry: "12/30"),
+    /// Your own cards from keys.local.json (passkey cards, for example) first, then public
+    /// sandbox cards. A local card can carry its CVV and OTP in the label, since the form only
+    /// pre-fills the number and the expiry
+    static var testCards: [TestCard] {
+        LocalKeys.testCards.map { TestCard(label: $0.label, number: $0.number, expiry: $0.expiry) } + publicTestCards
+    }
+
+    /// Sandbox cards from the payment networks' public test documentation
+    static let publicTestCards: [TestCard] = [
         .init(label: "4242424242424242", number: "4242424242424242", expiry: nil),
         .init(label: "5123450000000008", number: "5123450000000008", expiry: nil),
         .init(label: "4508750015741019 (3ds challenge)", number: "4508750015741019", expiry: nil),

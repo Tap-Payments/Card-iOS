@@ -1,3 +1,8 @@
-[
-  { "name": "My sandbox key", "publicKey": "pk_test_...", "merchantId": "" }
-]
+{
+  "keys": [
+    { "name": "My sandbox key", "publicKey": "pk_test_...", "merchantId": "" }
+  ],
+  "testCards": [
+    { "label": "My passkey card · CVV ... · OTP ...", "number": "4...", "expiry": "12/27" }
+  ]
+}

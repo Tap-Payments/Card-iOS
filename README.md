@@ -423,10 +423,17 @@ Both are safe to call from any thread; the work runs on the main thread. Both ar
 `TapCardCheckoutExample/` shows every option on its Options screen. Options > Preloaded card screen opens a card screen with a preloaded form and shows how long it took to be ready. To try it with your own sandbox keys, copy `keys.local.example.json` to `keys.local.json` at the repository root (it is gitignored) and fill it in. Debug builds read it on the simulator and on a device; release builds never carry it.
 
 ```json
-[
-  { "name": "My sandbox key", "publicKey": "pk_test_...", "merchantId": "" }
-]
+{
+  "keys": [
+    { "name": "My sandbox key", "publicKey": "pk_test_...", "merchantId": "" }
+  ],
+  "testCards": [
+    { "label": "My passkey card · CVV ... · OTP ...", "number": "4...", "expiry": "12/27" }
+  ]
+}
 ```
+
+`keys` are the sandbox keys Options > Saved key switches between. `testCards` is optional: cards that only work in your sandbox, such as passkey cards, listed before the public test cards. Keep them here, not in the code, so they stay out of the public repository. Put the CVV and OTP in the label if you need them, since only the number and expiry are pre-filled. A file that is only a list of keys still works.
 
 The example also runs every configuration value and flow against Tap and logs a pass or fail per case. Start a debug build with the `-cardSelfTest` launch argument, for example on a simulator:
 

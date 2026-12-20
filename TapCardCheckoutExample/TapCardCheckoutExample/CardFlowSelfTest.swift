@@ -256,10 +256,13 @@ final class CardFlowSelfTestViewController: UIViewController {
                          change: { set(&$0, ["scope"], "AuthenticatedToken") }, card: visa, expect: .success(idPrefix: "auth_")))
         all.append(.init(group: "token", name: "scope AuthenticatedToken, 5123 (frictionless 3ds)",
                          change: { set(&$0, ["scope"], "AuthenticatedToken") }, card: mastercard, expect: .success(idPrefix: "auth_")))
-        all.append(.init(group: "token", name: "Visa passkey card 0000000000000001",
-                         change: { set(&$0, ["scope"], "AuthenticatedToken") }, card: ("0000000000000001", "12/27"), expect: .observe))
-        all.append(.init(group: "token", name: "MC passkey card 0000000000000004",
-                         change: { set(&$0, ["scope"], "AuthenticatedToken") }, card: ("0000000000000004", "12/30"), expect: .observe))
+        // Your own cards from keys.local.json, such as passkey cards. Named by position only, so
+        // the results can be shared without the card numbers
+        for (index, card) in LocalKeys.testCards.enumerated() {
+            all.append(.init(group: "token", name: "local test card \(index + 1) (keys.local.json)",
+                             change: { set(&$0, ["scope"], "AuthenticatedToken") },
+                             card: (card.number, card.expiry ?? "01/39"), expect: .observe))
+        }
         all.append(.init(group: "token", name: "incomplete card 4242424",
                          change: { _ in }, card: ("4242424", "01/39"), expect: .observe))
 
