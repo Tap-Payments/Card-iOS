@@ -151,6 +151,9 @@ extension PaymentViewController: TapCardViewDelegate {
 
 Using a storyboard instead? Drag a `UIView` onto the screen, set its class to `TapCardView` (module `Card_iOS`), connect it to an `@IBOutlet weak var cardView: TapCardView!`, and keep step 2 onwards.
 
+> [!TIP]
+> The form takes a few seconds to load. To show it at once, [preload it](#preload-the-card-form-optional) from the screen before payment.
+
 ## Configuration
 
 `initTapCardSDK(configDict:delegate:presentScannerIn:cardNumber:cardExpiry:)` takes the configuration as a dictionary. Build it in the app or fetch it from your server: new keys then need no app update.
@@ -358,7 +361,7 @@ cardView.disableCopyAndCut = false
 
 ## Preload the card form (optional)
 
-Loading the form takes a few seconds: the SDK asks Tap's API for it, then the page loads. Preload it from an earlier screen, and the payment screen shows it at once. In our tests on an iPhone, `onReady` came after about 4.8 s without a preload and about 30 ms with one.
+Loading the form takes a few seconds: the SDK asks Tap's API for it, then the page loads. Preload it from an earlier screen, and the payment screen shows it at once. In our tests on an iPhone 15 against Tap's staging servers, `onReady` came after about 4.8 s without a preload and about 30 ms with one. Your numbers depend on the network.
 
 1. Build the configuration in one place, so the preload and the card view get the same values.
 2. Call `TapCardView.preload` as early as you can.
@@ -388,6 +391,21 @@ cardView.initTapCardSDK(configDict: cardConfiguration(amount: 10), delegate: sel
 - **Nothing is lost.** Callbacks the form fired while it waited, such as `onReady`, reach your delegate as soon as the card view shows it.
 - **A failed preload is not used.** If the preload got `onError` before it was shown, the card view loads its own form instead.
 - `TapCardView.cancelPreload()` drops a preload you no longer need.
+
+### Preload API
+
+```swift
+TapCardView.preload(
+    configDict: [String: Any],      // the same configuration you give initTapCardSDK
+    cardNumber: String = "",        // the same cardNumber, if you prefill one
+    cardExpiry: String = "",        // the same cardExpiry, if you prefill one
+    disableCopyAndCut: Bool = true  // the same value you give initTapCardSDK
+)
+
+TapCardView.cancelPreload()
+```
+
+Both are safe to call from any thread; the work runs on the main thread. Both are `@objc`, so Objective-C apps can call them too. Calling `preload` again replaces the earlier preload. The example app shows a preloaded form under **Configure** (hold it) > **Preloaded card screen**, with the time `onReady` took.
 
 ## Troubleshooting
 
