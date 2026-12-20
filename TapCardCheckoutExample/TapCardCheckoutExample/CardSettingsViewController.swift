@@ -25,6 +25,24 @@ class CardSettingsViewController: FormViewController {
 
         // Do any additional setup after loading the view.
         form +++ Section("operator")
+        // Shown only when keys.local.json has keys (Debug simulator builds)
+        let savedKeys = LocalKeys.all
+        if !savedKeys.isEmpty {
+            form.last! <<< AlertRow<String>("savedKey"){ row in
+                row.title = "Saved key"
+                row.options = savedKeys.map { $0.name }
+                row.value = savedKeys.first { $0.publicKey == (self.config! as NSDictionary).value(forKeyPath: "operator.publicKey") as? String }?.name
+                row.onChange { row in
+                    guard let key = savedKeys.first(where: { $0.name == row.value }) else { return }
+                    self.update(dictionary: &self.config!, at: ["operator","publicKey"], with: key.publicKey)
+                    if let keyRow = self.form.rowBy(tag: "operator.publicKey") as? TextRow {
+                        keyRow.value = key.publicKey
+                        keyRow.updateCell()
+                    }
+                }
+            }
+        }
+        form.last!
         <<< TextRow("operator.publicKey"){ row in
             row.title = "Tap public key"
             row.placeholder = "Enter your public key here"

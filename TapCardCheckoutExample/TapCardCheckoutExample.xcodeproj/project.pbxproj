@@ -17,6 +17,7 @@
 		E84C704A2ACAC79A00901501 /* Toast in Frameworks */ = {isa = PBXBuildFile; productRef = E84C70492ACAC79A00901501 /* Toast */; };
 		E84C704D2ACAC7A800901501 /* Eureka in Frameworks */ = {isa = PBXBuildFile; productRef = E84C704C2ACAC7A800901501 /* Eureka */; };
 		E84C70502ACAC7BC00901501 /* TapCardSDKExample.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84C704E2ACAC7BC00901501 /* TapCardSDKExample.swift */; };
+		E84C7A012ACAC7BC00901501 /* LocalKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84C7A022ACAC7BC00901501 /* LocalKeys.swift */; };
 		E84C70512ACAC7BC00901501 /* CardSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84C704F2ACAC7BC00901501 /* CardSettingsViewController.swift */; };
 		E88A88642AD2A5B60034863B /* SimpleIntegrationViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E88A88632AD2A5B60034863B /* SimpleIntegrationViewController.swift */; };
 /* End PBXBuildFile section */
@@ -31,6 +32,7 @@
 		E84C703D2ACAC74900901501 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		E84C703F2ACAC74900901501 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E84C704E2ACAC7BC00901501 /* TapCardSDKExample.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TapCardSDKExample.swift; sourceTree = "<group>"; };
+		E84C7A022ACAC7BC00901501 /* LocalKeys.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LocalKeys.swift; sourceTree = "<group>"; };
 		E84C704F2ACAC7BC00901501 /* CardSettingsViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CardSettingsViewController.swift; sourceTree = "<group>"; };
 		E88A88632AD2A5B60034863B /* SimpleIntegrationViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpleIntegrationViewController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -70,6 +72,7 @@
 			children = (
 				E84C704F2ACAC7BC00901501 /* CardSettingsViewController.swift */,
 				E84C704E2ACAC7BC00901501 /* TapCardSDKExample.swift */,
+				E84C7A022ACAC7BC00901501 /* LocalKeys.swift */,
 				E84C70312ACAC74700901501 /* AppDelegate.swift */,
 				E84C70332ACAC74700901501 /* SceneDelegate.swift */,
 				E84C70352ACAC74700901501 /* ViewController.swift */,
@@ -169,6 +172,7 @@
 				E84C70322ACAC74700901501 /* AppDelegate.swift in Sources */,
 				E84C70342ACAC74700901501 /* SceneDelegate.swift in Sources */,
 				E84C70502ACAC7BC00901501 /* TapCardSDKExample.swift in Sources */,
+				E84C7A012ACAC7BC00901501 /* LocalKeys.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

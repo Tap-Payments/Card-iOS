@@ -59,6 +59,11 @@ class TapCardSDKExample: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // On a simulator, start with the first key of keys.local.json instead of the placeholder
+        if let saved = LocalKeys.all.first,
+           (dictConfig["operator"] as? [String:Any])?["publicKey"] as? String == "REPLACE_WITH_YOUR_KEY" {
+            dictConfig["operator"] = ["publicKey": saved.publicKey]
+        }
         setupTapCardSDK()
         button.isEnabled = false
     do {
