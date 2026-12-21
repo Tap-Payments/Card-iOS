@@ -67,6 +67,7 @@ iOS paths are under `Sources/Card-iOS/Logic/`. Android paths are under `tapcardf
 - Values reach the page as JSON literals, never as script source.
 - Copy and cut are blocked in the card fields by default.
 - The card form keeps its own text size, whatever the system font size.
+- The card row needs 348 points of width. Android shows the form scaled down in a narrower card view (`web_wrapper/NarrowFormFit.kt`); iOS doesn't yet, so keep iOS card views at least that wide.
 
 ## README layout
 
