@@ -19,7 +19,7 @@ final class CardPlaygroundViewController: UIViewController {
     private var cardExpiry = ""
     /// "device", "light" or "dark": device follows the phone's appearance
     private var themeChoice = "device"
-    private var callbacks: [String] = []
+    private var callbacks: [CallbackEntry] = []
 
     // MARK: - Views
 
@@ -36,7 +36,7 @@ final class CardPlaygroundViewController: UIViewController {
     private let themeControl = UISegmentedControl(items: ["Device", "Light", "Dark"])
     private let tokenizeButton = UIButton(type: .system)
     private let callbackCountLabel = UILabel()
-    private let callbacksLabel = UILabel()
+    private let callbackList = CallbackListView()
     private let configurationLabel = UILabel()
 
     private let accent = UIColor(red: 0.20, green: 0.38, blue: 1.0, alpha: 1)
@@ -144,13 +144,13 @@ final class CardPlaygroundViewController: UIViewController {
         // Callbacks
         callbackCountLabel.font = .systemFont(ofSize: 15)
         callbackCountLabel.textColor = .secondaryLabel
-        callbacksLabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-        callbacksLabel.numberOfLines = 0
-        callbacksLabel.text = "Waiting for the card form to load."
+        callbackList.onOpen = { [weak self] entry in
+            self?.present(UINavigationController(rootViewController: CallbackResponseViewController(entry: entry)), animated: true)
+        }
         let clear = UIButton(type: .system)
         clear.setTitle("Clear", for: .normal)
         clear.addTarget(self, action: #selector(clearCallbacks), for: .touchUpInside)
-        stack.addArrangedSubview(section(title: "Callbacks", trailing: [callbackCountLabel, clear], body: callbacksLabel))
+        stack.addArrangedSubview(section(title: "Callbacks", trailing: [callbackCountLabel, clear], body: callbackList))
 
         // Configuration being sent
         configurationLabel.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
@@ -163,7 +163,7 @@ final class CardPlaygroundViewController: UIViewController {
     }
 
     /// A rounded card with a title row and a grey box for its content, like the Android example
-    private func section(title: String, trailing: [UIView], body: UILabel) -> UIView {
+    private func section(title: String, trailing: [UIView], body: UIView) -> UIView {
         let titleLabel = UILabel()
         titleLabel.text = title
         titleLabel.font = .systemFont(ofSize: 20, weight: .bold)
@@ -226,7 +226,7 @@ final class CardPlaygroundViewController: UIViewController {
             UIAction(title: "All options", image: UIImage(systemName: "slider.horizontal.3")) { [weak self] _ in self?.openConfiguration() },
             UIAction(title: "Preloaded card screen", image: UIImage(systemName: "bolt")) { [weak self] _ in self?.openPreloadedScreen() },
             UIAction(title: "Copy callbacks", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
-                UIPasteboard.general.string = self?.callbacks.joined(separator: "\n\n")
+                UIPasteboard.general.string = self?.callbacks.map(\.line).joined(separator: "\n\n")
             },
         ])
     }
@@ -280,8 +280,7 @@ final class CardPlaygroundViewController: UIViewController {
                                          attributes: [.foregroundColor: UIColor.secondaryLabel]))
         statusLabel.attributedText = status
         renderConfiguration()
-        callbacks = []
-        renderCallbacks(placeholder: "Waiting for the card form to load.")
+        resetCallbacks(placeholder: "Waiting for the card form to load.")
         tokenizeButton.isEnabled = false
         cardView.initTapCardSDK(configDict: config, delegate: self, presentScannerIn: self,
                                 cardNumber: cardNumber, cardExpiry: cardExpiry)
@@ -294,14 +293,17 @@ final class CardPlaygroundViewController: UIViewController {
         configurationLabel.text = String(data: data, encoding: .utf8)
     }
 
-    private func renderCallbacks(placeholder: String? = nil) {
-        callbackCountLabel.text = "\(callbacks.count) received"
-        callbacksLabel.text = callbacks.isEmpty ? (placeholder ?? "No callbacks yet.") : callbacks.reversed().joined(separator: "\n\n")
+    private func resetCallbacks(placeholder: String) {
+        callbacks = []
+        callbackList.reset(placeholder: placeholder)
+        callbackCountLabel.text = "0 received"
     }
 
-    private func log(_ line: String) {
-        callbacks.append(line)
-        renderCallbacks()
+    private func log(_ name: String, _ data: String = "") {
+        let entry = CallbackEntry(name: name, data: data)
+        callbacks.append(entry)
+        callbackList.add(entry)
+        callbackCountLabel.text = "\(callbacks.count) received"
     }
 
     // MARK: - Actions
@@ -330,8 +332,7 @@ final class CardPlaygroundViewController: UIViewController {
     }
 
     @objc private func clearCallbacks() {
-        callbacks = []
-        renderCallbacks()
+        resetCallbacks(placeholder: "No callbacks yet.")
     }
 
     @objc private func copyConfiguration() {
@@ -375,19 +376,19 @@ extension CardPlaygroundViewController: CardSettingsViewControllerDelegate {
 extension CardPlaygroundViewController: TapCardViewDelegate {
     func onReady() { log("onReady") }
     func onFocus() { log("onFocus") }
-    func onBinIdentification(data: String) { log("onBinIdentification \(data)") }
+    func onBinIdentification(data: String) { log("onBinIdentification", data) }
     func onInvalidInput(invalid: Bool) {
         tokenizeButton.isEnabled = !invalid
-        log("onInvalidInput \(invalid)")
+        log("onInvalidInput", "\(invalid)")
     }
-    func onSuccess(data: String) { log("onSuccess \(data)") }
+    func onSuccess(data: String) { log("onSuccess", data) }
     func onError(data: String) {
-        log("onError \(data)")
+        log("onError", data)
         tokenizeButton.isEnabled = true
     }
     func onCanceled() { log("onCanceled") }
     func onScannerClick() { log("onScannerClick") }
-    func onThreeDSRedirect(data: String) { log("onThreeDSRedirect \(data)") }
-    func onChangeSaveCard(enabled: Bool) { log("onChangeSaveCard \(enabled)") }
+    func onThreeDSRedirect(data: String) { log("onThreeDSRedirect", data) }
+    func onChangeSaveCard(enabled: Bool) { log("onChangeSaveCard", "\(enabled)") }
     func onHeightChange(height: Double) { }
 }
